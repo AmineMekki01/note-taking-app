@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Morrow",
+    "slug": "morrow-mvp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": { "backgroundColor": "#F7F8F5" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.morrow.notes" },
+    "android": { "adaptiveIcon": { "backgroundColor": "#276044" }, "package": "com.morrow.notes" }
+  }
+}
