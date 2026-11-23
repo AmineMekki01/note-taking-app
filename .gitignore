@@ -1,5 +1,6 @@
 .expo/
 node_modules/
 dist/
-.DS_Storetest-results/
+.DS_Store
+test-results/
 playwright-report/
