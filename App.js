@@ -182,7 +182,7 @@ function NotesApp() {
         {tab === 'Notes' && !showArchived && <Filters filter={filter} setFilter={setFilter} sort={sort} setSort={setSort} pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} counts={Object.fromEntries(['All', ...TAGS].map(tag => [tag, tag === 'All' ? active.length : active.filter(note => note.tag === tag).length]))} />}
         <FlatList data={tab === 'Reminders' && !showArchived ? filteredNotes.filter(note => note.reminder !== 'No reminder') : filteredNotes} keyExtractor={item => item.id} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false} ListEmptyComponent={<EmptyState archived={showArchived} reminders={tab === 'Reminders'} query={query} onClear={() => setQuery('')} onCreate={openNew} />} renderItem={({ item }) => <NoteCard item={item} onOpen={() => openNote(item)} onPin={() => togglePin(item.id)} />} />
       </>}
-      <Pressable accessibilityLabel="Create a new note" style={styles.fab} onPress={openNew}><Ionicons name="add" size={28} color="#fff" /></Pressable>
+      {tab !== 'Today' && <Pressable accessibilityLabel="Create a new note" style={styles.fab} onPress={openNew}><Ionicons name="add" size={28} color="#fff" /></Pressable>}
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
       <Editor visible={editor.open} note={editor.note} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
     </View>
