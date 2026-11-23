@@ -38,3 +38,13 @@ test('existing ids are kept on edit; duplicate gets a new id', async ({ page }) 
   expect(new Set(ids).size).toBe(2);
   expect(ids).toContain('1700000000000');
 });
+
+test('pin on the top card is clickable at the default viewport (not covered by the FAB)', async ({ page }) => {
+  await page.goto('/');
+  const input = page.getByTestId('quick-add');
+  await expect(input).toBeVisible(T);
+  await input.fill('Alpha'); await input.press('Enter');
+  await input.fill('Beta'); await input.press('Enter');
+  await page.getByText('Beta').locator('xpath=../..').getByLabel('Pin note').click({ timeout: 5_000 });
+  await expect(page.getByText('Beta').locator('xpath=../..').getByLabel('Unpin note')).toBeVisible();
+});
