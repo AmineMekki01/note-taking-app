@@ -23,7 +23,7 @@ test('tab bar exposes tabs and the selected one', async ({ page }) => {
 test('sort control and create button are findable by role', async ({ page }) => {
   await page.getByRole('tab', { name: 'Notes' }).click();
   const sort = name => page.getByRole('button', { name: `Sort notes, currently ${name}`, exact: true });
-  for (const [from, to] of [['Recent', 'Pinned'], ['Pinned', 'Title'], ['Title', 'Recent']]) {
+  for (const [from, to] of [['Newest', 'Oldest'], ['Oldest', 'Title A–Z'], ['Title A–Z', 'Title Z–A'], ['Title Z–A', 'Pinned'], ['Pinned', 'Newest']]) {
     await sort(from).click();
     await expect(sort(to)).toBeVisible();
   }
