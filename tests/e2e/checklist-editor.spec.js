@@ -4,7 +4,7 @@ const T = { timeout: 60_000 };
 const NOTES_KEY = '@morrow/notes-v2';
 const inputs = page => page.getByLabel('Item text');
 const texts = page => inputs(page).evaluateAll(els => els.map(el => el.value));
-const box = (page, name) => page.getByRole('checkbox', { name, exact: true });
+const box = (page, name) => page.getByRole('dialog').getByRole('checkbox', { name, exact: true });
 const save = (page, label = 'Save changes') => page.getByText(label, { exact: true }).click();
 const open = (page, title) => page.getByText(title, { exact: true }).last().click();
 
