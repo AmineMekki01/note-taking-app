@@ -36,6 +36,11 @@ const open = async (page, prefs) => {
   await page.getByRole('tab', { name: 'Notes' }).click();
 };
 const sortButton = (page, name) => page.getByRole('button', { name: `Sort notes, currently ${name}`, exact: true });
+const pickSort = async (page, name) => {
+  await page.getByRole('button', { name: /^Sort notes, currently / }).click();
+  await page.getByRole('radio', { name, exact: true }).click();
+  await expect(page.getByRole('radiogroup')).toBeHidden();
+};
 const titles = page => page.getByText(/^(apple|Banana|cherry|Cherry|date)$/);
 const savedPrefs = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), PREFS);
 
@@ -43,19 +48,19 @@ for (const [label, pinnedFirst, expected] of [['each sort orders the list', fals
   test(label, async ({ page }) => {
     await open(page);
     if (pinnedFirst) await page.getByRole('switch', { name: /^Pinned first/ }).click();
-    for (const [index, name] of SORTS.entries()) {
+    // Newest is already current, so it goes last to be a real change.
+    for (const name of [...SORTS.slice(1), SORTS[0]]) {
+      await pickSort(page, name);
       await expect(sortButton(page, name)).toBeVisible();
       await expect(titles(page)).toHaveText(expected[name]);
-      await sortButton(page, name).click();
     }
-    await expect(sortButton(page, SORTS[0])).toBeVisible();
   });
 }
 
 for (const name of SORTS) {
   test(`${name} survives a reload`, async ({ page }) => {
     await open(page, { notifications: false, theme: 'Warm' });
-    for (let i = 0; i < SORTS.indexOf(name); i++) await sortButton(page, SORTS[i]).click();
+    await pickSort(page, name);
     await expect.poll(() => savedPrefs(page)).toEqual({ notifications: false, theme: 'Warm', sort: name });
     await page.reload();
     await page.getByRole('tab', { name: 'Notes' }).click();
