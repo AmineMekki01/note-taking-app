@@ -11,6 +11,17 @@ const TAGS = ['Personal', 'Work', 'Ideas', 'Learning'];
 const REMINDERS = ['No reminder', 'Later today', 'Tomorrow morning', 'Next week'];
 const NOTES_KEY = '@morrow/notes-v2';
 const PREFS_KEY = '@morrow/preferences-v2';
+const newestFirst = (a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
+const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'accent' }); // 'accent' = ignore case only
+// Key order is the order the sort button cycles through.
+const SORTS = {
+  'Newest': newestFirst,
+  'Oldest': (a, b) => newestFirst(b, a),
+  'Title A–Z': (a, b) => byTitle(a, b) || newestFirst(a, b),
+  'Title Z–A': (a, b) => byTitle(b, a) || newestFirst(a, b),
+  'Pinned': (a, b) => Number(b.pinned) - Number(a.pinned) || newestFirst(a, b),
+};
+const SORT_NAMES = Object.keys(SORTS);
 const STARTER = [
   { id: '1', title: 'Ideas for the weekend', body: 'Try the new farmers market, then take the long way home through the park.', tag: 'Personal', updatedAtMs: Date.now(), pinned: true, archived: false, reminder: 'Later today' },
   { id: '2', title: 'Project Atlas kickoff', body: 'Keep the first milestone small. We need a shared definition of done before Friday.', tag: 'Work', updatedAtMs: Date.now() - 86400000, pinned: false, archived: false, reminder: 'Tomorrow morning' },
@@ -84,7 +95,7 @@ function NotesApp() {
   const [tab, setTab] = useState('Today');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
-  const [sort, setSort] = useState('Recent');
+  const [sort, setSort] = useState('Newest');
   const [pinnedFirst, setPinnedFirst] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [editor, setEditor] = useState({ open: false, note: null });
@@ -111,6 +122,7 @@ function NotesApp() {
           const prefs = JSON.parse(savedPrefs);
           if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) throw new Error('prefs not an object');
           setNotifications(prefs.notifications ?? true); setTheme(prefs.theme ?? 'Light');
+          setSort(SORT_NAMES.includes(prefs.sort) ? prefs.sort : 'Newest');
         } catch (_) { corrupt = true; }
       }
       setStorageCorrupt(corrupt);
@@ -122,7 +134,7 @@ function NotesApp() {
   useEffect(() => { if (hydrated && !storageCorrupt) AsyncStorage.setItem(NOTES_KEY, JSON.stringify(notes)).catch(() => {}); }, [notes, hydrated, storageCorrupt]);
   // ponytail: turning this back on doesn't reschedule existing reminders, only new saves do.
   useEffect(() => { if (hydrated && !notifications) Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); }, [notifications, hydrated]);
-  useEffect(() => { if (hydrated && !storageCorrupt) AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ notifications, theme })).catch(() => {}); }, [notifications, theme, hydrated, storageCorrupt]);
+  useEffect(() => { if (hydrated && !storageCorrupt) AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ notifications, theme, sort })).catch(() => {}); }, [notifications, theme, sort, hydrated, storageCorrupt]);
 
   useEffect(() => {
     if (!undo) return;
@@ -139,11 +151,7 @@ function NotesApp() {
     const sorted = source.filter(note => {
       const text = `${note.title} ${note.body} ${note.tag}`.toLowerCase();
       return text.includes(query.toLowerCase()) && (filter === 'All' || note.tag === filter);
-    }).sort((a, b) => {
-      if (sort === 'Pinned') return Number(b.pinned) - Number(a.pinned) || (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
-      if (sort === 'Title') return a.title.localeCompare(b.title);
-      return (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
-    });
+    }).sort(SORTS[sort]);
     return pinnedFirst ? [...sorted.filter(n => n.pinned), ...sorted.filter(n => !n.pinned)] : sorted;
   }, [notes, query, filter, sort, pinnedFirst, showArchived]);
 
@@ -175,7 +183,7 @@ function NotesApp() {
   const restore = id => { setNotes(current => current.map(note => note.id === id ? { ...note, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); closeEditor(); };
   const remove = id => confirm('Delete this note?', 'This action cannot be undone.', 'Delete', () => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.filter(note => note.id !== id)); closeEditor(); });
   const resetNotes = () => confirm('Reset sample notes?', 'This replaces every saved note on this device with the three sample notes.', 'Reset', () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setTab('Today'); setShowArchived(false); });
-  const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setNotifications(true); setTheme('Light'); setStorageCorrupt(false); setTab('Today'); setShowArchived(false); });
+  const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setNotifications(true); setTheme('Light'); setSort('Newest'); setStorageCorrupt(false); setTab('Today'); setShowArchived(false); });
   // Equal labels skip the date diff: reminderDate reads the clock, so it would differ by ms and break the tie-break.
   const nextReminder = [...reminders].sort((a, b) => (a.reminder === b.reminder ? 0 : reminderDate(a.reminder) - reminderDate(b.reminder)) || (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0))[0];
 
@@ -217,7 +225,7 @@ const deriveTitle = (title, body) => title.trim() || body.trim().split('\n')[0].
 // Single place that builds a note from a draft: used by the editor save and Today quick add.
 function NoteCard({ item, onOpen, onPin, onDone }) { return <Pressable style={({ pressed }) => [styles.note, pressed && styles.pressed]} onPress={onOpen}><View style={styles.noteTop}><View style={[styles.tagDot, { backgroundColor: item.tag === 'Work' ? '#CFE6F8' : item.tag === 'Ideas' ? '#F3D8E8' : item.tag === 'Learning' ? '#F8E5B7' : C.softGreen }]}><Text style={styles.tagDotText}>{item.tag[0]}</Text></View><View style={styles.noteCopy}><Text style={styles.noteTitle} numberOfLines={1}>{item.title}</Text>{!!item.body && <Text style={styles.noteBody} numberOfLines={2}>{item.body}</Text>}<Text style={styles.editorMetaText}>{countWords(item.body)}</Text></View><Pressable hitSlop={10} onPress={onPin} accessibilityRole="button" accessibilityLabel={item.pinned ? 'Unpin note' : 'Pin note'}><Ionicons name={item.pinned ? 'star' : 'star-outline'} size={21} color={item.pinned ? C.gold : '#ACB7AF'} /></Pressable></View><View style={[styles.meta, onDone && styles.metaWrap]}><Text style={styles.metaTag}>{item.tag}</Text><Text style={styles.metaText}>{item.reminder !== 'No reminder' ? `◷ ${item.reminder}` : formatWhen(item.updatedAtMs)}</Text>{onDone && <Pressable hitSlop={8} onPress={onDone} accessibilityRole="button" accessibilityLabel="Mark reminder done" style={({ pressed }) => [styles.done, pressed && styles.pressed]}><Ionicons name="checkmark" size={14} color={C.green} /><Text style={styles.doneText}>Done</Text></Pressable>}</View></Pressable>; }
 const buildNote = (draft, base) => ({ ...(base ? {} : { pinned: false, archived: false }), ...draft, id: base?.id ?? newId(), title: deriveTitle(draft.title, draft.body), body: draft.body.trim(), updatedAtMs: timestampNow(base?.updatedAtMs) });
-function Filters({ filter, setFilter, sort, setSort, pinnedFirst, setPinnedFirst, pinnedCount, counts }) { return <><View style={styles.filterRow}>{['All', ...TAGS].map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={`${item} ${counts[item]} notes`} style={[styles.filterChip, filter === item && styles.filterActive]} onPress={() => setFilter(item)}><Text style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</Text><Text style={[styles.filterCount, filter === item && styles.filterCountActive]}>{counts[item]}</Text></Pressable>)}</View><View style={styles.sortBar}><Pressable accessibilityRole="button" accessibilityLabel={`Sort notes, currently ${sort}`} style={styles.sortRow} onPress={() => setSort(current => current === 'Recent' ? 'Pinned' : current === 'Pinned' ? 'Title' : 'Recent')}><Ionicons name="swap-vertical" size={15} color={C.muted} /><Text style={styles.sortText}>Sorted by {sort}</Text></Pressable><Pressable accessibilityRole="switch" accessibilityLabel={`Pinned first, ${pinnedCount} pinned`} accessibilityState={{ checked: pinnedFirst }} aria-checked={pinnedFirst} style={[styles.filterChip, styles.pinChip, pinnedFirst && styles.pinChipOn]} onPress={() => setPinnedFirst(v => !v)}><Ionicons name={pinnedFirst ? 'star' : 'star-outline'} size={13} color={(pinnedFirst ? styles.pinTextOn : styles.pinText).color} /><Text style={[styles.filterText, styles.pinText, pinnedFirst && styles.pinTextOn]}>Pinned first</Text><Text style={[styles.filterCount, styles.pinText, pinnedFirst && styles.pinTextOn]}>{pinnedCount}</Text></Pressable></View></>; }
+function Filters({ filter, setFilter, sort, setSort, pinnedFirst, setPinnedFirst, pinnedCount, counts }) { return <><View style={styles.filterRow}>{['All', ...TAGS].map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={`${item} ${counts[item]} notes`} style={[styles.filterChip, filter === item && styles.filterActive]} onPress={() => setFilter(item)}><Text style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</Text><Text style={[styles.filterCount, filter === item && styles.filterCountActive]}>{counts[item]}</Text></Pressable>)}</View><View style={styles.sortBar}><Pressable accessibilityRole="button" accessibilityLabel={`Sort notes, currently ${sort}`} style={styles.sortRow} onPress={() => setSort(current => SORT_NAMES[(SORT_NAMES.indexOf(current) + 1) % SORT_NAMES.length])}><Ionicons name="swap-vertical" size={15} color={C.muted} /><Text style={styles.sortText}>Sorted by {sort}</Text></Pressable><Pressable accessibilityRole="switch" accessibilityLabel={`Pinned first, ${pinnedCount} pinned`} accessibilityState={{ checked: pinnedFirst }} aria-checked={pinnedFirst} style={[styles.filterChip, styles.pinChip, pinnedFirst && styles.pinChipOn]} onPress={() => setPinnedFirst(v => !v)}><Ionicons name={pinnedFirst ? 'star' : 'star-outline'} size={13} color={(pinnedFirst ? styles.pinTextOn : styles.pinText).color} /><Text style={[styles.filterText, styles.pinText, pinnedFirst && styles.pinTextOn]}>Pinned first</Text><Text style={[styles.filterCount, styles.pinText, pinnedFirst && styles.pinTextOn]}>{pinnedCount}</Text></Pressable></View></>; }
 // Handles both empty notes and empty search results.
 function EmptyState({ archived, reminders, query, onClear, onCreate }) { const search = query.trim(); const title = search ? 'No matches' : archived ? 'Nothing in your archive' : reminders ? 'Your day is clear' : 'No thoughts here yet'; const copy = search ? `Nothing found for "${search}".` : archived ? 'Archived notes will stay here until you are ready to bring them back.' : reminders ? 'Add a reminder while writing a note and it will appear here.' : 'Start with a small thought. You can find it later.'; return <View style={styles.empty}><View style={styles.emptyIcon}><Ionicons name={archived ? 'archive-outline' : reminders ? 'checkmark' : 'leaf-outline'} size={27} color={C.green} /></View><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.emptyCopy}>{copy}</Text>{(search || !archived) && <Pressable onPress={search ? onClear : onCreate} style={styles.emptyButton}><Text style={styles.emptyButtonText}>{search ? 'Clear search' : 'Create a note'}</Text></Pressable>}</View>; }
 function TabBar({ tab, onChange }) { return <View accessibilityRole="tablist" style={styles.tabs}>{[['Today', 'home-outline'], ['Notes', 'document-text-outline'], ['Reminders', 'alarm-outline'], ['Settings', 'settings-outline']].map(([name, icon]) => <Pressable key={name} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: tab === name }} aria-selected={tab === name} style={styles.tab} onPress={() => onChange(name)}><Ionicons name={icon} size={21} color={tab === name ? C.green : C.muted} /><Text style={[styles.tabText, tab === name && styles.tabTextActive]}>{name}</Text></Pressable>)}</View>; }
