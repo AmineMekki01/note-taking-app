@@ -61,6 +61,12 @@ class AppErrorBoundary extends Component {
   }
 }
 
+// Info-only message; same web/native split as confirm() below.
+const notify = (title, message) => {
+  if (Platform.OS === 'web') { window.alert(`${title}\n\n${message}`); return; }
+  Alert.alert(title, message);
+};
+
 // One confirm path: Alert.alert is a no-op on react-native-web, so use window.confirm there.
 const confirm = (title, message, confirmLabel, onConfirm) => {
   if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${message}`)) onConfirm(); return; }
@@ -137,7 +143,7 @@ function NotesApp() {
   const openNote = note => setEditor({ open: true, note });
   const closeEditor = () => setEditor({ open: false, note: null });
   const saveNote = async (draft, keepOpen) => {
-    if (!draft.title.trim() && !draft.body.trim()) { Alert.alert('Add a thought', 'Write a title or a note before saving.'); return false; }
+    if (!draft.title.trim() && !draft.body.trim()) { notify('Add a thought', 'Write a title or a note before saving.'); return false; }
     const base = editor.note;
     const update = buildNote(draft, base);
     setLastTag(draft.tag);
