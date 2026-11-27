@@ -176,7 +176,8 @@ function NotesApp() {
   const remove = id => confirm('Delete this note?', 'This action cannot be undone.', 'Delete', () => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.filter(note => note.id !== id)); closeEditor(); });
   const resetNotes = () => confirm('Reset sample notes?', 'This replaces every saved note on this device with the three sample notes.', 'Reset', () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setTab('Today'); setShowArchived(false); });
   const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setNotifications(true); setTheme('Light'); setStorageCorrupt(false); setTab('Today'); setShowArchived(false); });
-  const nextReminder = reminders[0];
+  // Equal labels skip the date diff: reminderDate reads the clock, so it would differ by ms and break the tie-break.
+  const nextReminder = [...reminders].sort((a, b) => (a.reminder === b.reminder ? 0 : reminderDate(a.reminder) - reminderDate(b.reminder)) || (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0))[0];
 
   return <SafeAreaView style={[styles.safe, theme === 'Warm' && styles.warm]}>
     <StatusBar style="dark" />
