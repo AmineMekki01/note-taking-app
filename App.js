@@ -12,7 +12,7 @@ const REMINDERS = ['No reminder', 'Later today', 'Tomorrow morning', 'Next week'
 const NOTES_KEY = '@morrow/notes-v2';
 const PREFS_KEY = '@morrow/preferences-v2';
 const newestFirst = (a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
-const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'accent' }); // 'accent' = ignore case only
+const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'accent', numeric: true }); // 'accent' = ignore case only; numeric = 2 before 10
 // Key order is the order the sort picker lists them.
 const SORTS = {
   'Newest': newestFirst,

@@ -6,8 +6,8 @@ const T = { timeout: 60_000 };
 const SORTS = ['Newest', 'Oldest', 'Title A–Z', 'Title Z–A', 'Pinned'];
 
 // 'Cherry' is stored before the newer 'cherry', so only the newest-first tie-break puts 'cherry' ahead.
-const SEED = [['Cherry', 100, false], ['Banana', 500, false], ['apple', 400, true], ['cherry', 300, false], ['date', 200, true]]
-  .map(([title, updatedAtMs, pinned]) => ({ id: title, title, body: '', tag: 'Work', pinned, archived: false, reminder: 'No reminder', updatedAtMs }));
+const note = ([title, updatedAtMs, pinned = false]) => ({ id: title, title, body: '', tag: 'Work', pinned, archived: false, reminder: 'No reminder', updatedAtMs });
+const SEED = [['Cherry', 100, false], ['Banana', 500, false], ['apple', 400, true], ['cherry', 300, false], ['date', 200, true]].map(note);
 
 const ORDER = {
   'Newest': ['Banana', 'apple', 'cherry', 'date', 'Cherry'],
@@ -25,12 +25,12 @@ const PINNED_FIRST = {
 };
 
 // Seed only on the first load so reloads see whatever the app left behind.
-const open = async (page, prefs) => {
+const open = async (page, prefs, seed = SEED) => {
   await page.addInitScript(entries => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     Object.entries(entries).forEach(([k, v]) => localStorage.setItem(k, v));
-  }, { [NOTES]: JSON.stringify(SEED), ...(prefs && { [PREFS]: JSON.stringify(prefs) }) });
+  }, { [NOTES]: JSON.stringify(seed), ...(prefs && { [PREFS]: JSON.stringify(prefs) }) });
   await page.goto('/');
   await expect(page.getByTestId('quick-add')).toBeVisible(T);
   await page.getByRole('tab', { name: 'Notes' }).click();
@@ -78,3 +78,13 @@ for (const [label, extra] of [['no sort', {}], ["the old 'Recent'", { sort: 'Rec
     await expect.poll(() => savedPrefs(page)).toEqual({ notifications: false, theme: 'Warm', sort: 'Newest' });
   });
 }
+
+test('numbers in titles sort by value', async ({ page }) => {
+  await open(page, undefined, [['Note 10', 100], ['Week 12 plan', 200], ['Note 2', 300], ['Week 9 plan', 400], ['Note 1', 500]].map(note));
+  const numbered = page.getByText(/^(Note \d+|Week \d+ plan)$/);
+  const ascending = ['Note 1', 'Note 2', 'Note 10', 'Week 9 plan', 'Week 12 plan'];
+  await pickSort(page, 'Title A–Z');
+  await expect(numbered).toHaveText(ascending);
+  await pickSort(page, 'Title Z–A');
+  await expect(numbered).toHaveText([...ascending].reverse());
+});
