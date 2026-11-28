@@ -116,6 +116,6 @@ test('at 320 wide the toast sits at the top, leaves Close clear and moves nothin
   expect(bar.y).toBeLessThan(head.y + head.height); // over the heading,
   expect(bar.y + bar.height).toBeLessThan((await copy(page).boundingBox()).y); // well clear of the actions
   expect(await title.boundingBox()).toEqual(before);
-  await dialog(page).getByText('EDIT NOTE').locator('xpath=../../div[2]').click(); // the X button; fails if the toast covers it
+  await dialog(page).getByRole('button', { name: 'Close editor' }).click(); // the X button; fails if the toast covers it
   await expect(dialog(page)).toHaveCount(0);
 });
