@@ -26,6 +26,7 @@ test('existing ids are kept on edit; duplicate gets a new id', async ({ page }) 
   await page.addInitScript(([k, v]) => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem(k, v); } }, [NOTES, JSON.stringify(seeded)]);
   await page.goto('/');
   await page.getByText('Old note').click();
+  await page.getByRole('button', { name: 'Edit note text' }).click();
   await page.getByPlaceholder('Write freely...').fill('edited');
   await page.getByText('Save changes').click();
   await page.reload();
