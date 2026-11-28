@@ -1,10 +1,12 @@
-// A small Markdown subset: # to ### headings, - / * bullets, 1. lists, **bold**, *italic* / _italic_, [text](url) and bare http(s) URLs.
+// A small Markdown subset: # to ### headings, - / * bullets, 1. lists, **bold**, *italic* / _italic_, [text](url), bare http(s) URLs and [[Note title]].
 // Anything else (####, code, ~~, >) and unclosed markers stay literal text, so plain notes come back unchanged.
-// Spans are flat: { text, bold?, italic?, url? }; nested bold+italic sets both flags.
+// Spans are flat: { text, bold?, italic?, url?, noteLink? }; nested bold+italic sets both flags. A noteLink span's text is the trimmed title.
 
 const HEADING = /^(#{1,3})(?:[ \t]+(.*))?$/;
 const BULLET = /^[ \t]*[-*][ \t]+(.*)$/;
 const NUMBERED = /^([ \t]*\d+\.[ \t]+)(.*)$/;
+// [[Title]] on one line; blank ones like [[ ]] stay literal.
+const NOTE_LINK = /\[\[([^[\]\n]*\S[^[\]\n]*)\]\]/g;
 
 // Control characters mark links and emphasis while the regexes run.
 // shortcut: a note that itself contains \u0001–\u0005 may lose those characters; fine for typed notes, revisit if bodies come from imports.
@@ -12,8 +14,9 @@ const BOLD_ON = '\u0001', BOLD_OFF = '\u0002', IT_ON = '\u0003', IT_OFF = '\u000
 
 function inline(text) {
   const links = [];
-  const hold = (t, url) => `${LINK}${links.push({ t, url }) - 1}${LINK}`;
+  const hold = (t, url, noteLink) => `${LINK}${links.push({ t, url, noteLink }) - 1}${LINK}`;
   const marked = text
+    .replace(NOTE_LINK, (_, t) => hold(t.trim(), undefined, true))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, url) => hold(t, url))
     .replace(/https?:\/\/[^\s<>\u0005]*[^\s<>.,;:!?'")\]\u0005]/g, url => hold(url, url))
     // Openers need a non-space after them and closers a non-space before them, so `2 * 3 * 4` stays.
@@ -23,15 +26,15 @@ function inline(text) {
     .replace(/(^|\W)_([^\s_](?:.*?[^\s_])??)_(?!\w)/g, `$1${IT_ON}$2${IT_OFF}`);
   const spans = [];
   let bold = false, italic = false;
-  const push = (t, url) => {
+  const push = (t, url, noteLink) => {
     const last = spans[spans.length - 1];
-    if (!url && last && !last.url && !!last.bold === bold && !!last.italic === italic) last.text += t;
-    else spans.push({ text: t, ...(bold && { bold }), ...(italic && { italic }), ...(url && { url }) });
+    if (!url && !noteLink && last && !last.url && !last.noteLink && !!last.bold === bold && !!last.italic === italic) last.text += t;
+    else spans.push({ text: t, ...(bold && { bold }), ...(italic && { italic }), ...(url && { url }), ...(noteLink && { noteLink }) });
   };
   marked.split(/(\u0005\d+\u0005|[\u0001-\u0004])/).forEach(part => {
     if (part === BOLD_ON || part === BOLD_OFF) bold = part === BOLD_ON;
     else if (part === IT_ON || part === IT_OFF) italic = part === IT_ON;
-    else if (part[0] === LINK) { const { t, url } = links[part.slice(1, -1)]; push(t, url); }
+    else if (part[0] === LINK) { const { t, url, noteLink } = links[part.slice(1, -1)]; push(t, url, noteLink); }
     else if (part) push(part);
   });
   return spans;
@@ -121,4 +124,4 @@ function applyFormat(text, { start, end }, kind) {
   return { text: `${text.slice(0, start)}[${label}](https://)${text.slice(end)}`, selection: { start: url, end: url + 8 } };
 }
 
-export { parse, toPlainText, applyFormat };
+export { parse, toPlainText, applyFormat, NOTE_LINK };
