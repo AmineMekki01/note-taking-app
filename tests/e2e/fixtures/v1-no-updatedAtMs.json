@@ -1,0 +1,8 @@
+{
+  "about": "Version 1, oldest shape: a display string updatedAt and no updatedAtMs. No schema key.",
+  "schema": null,
+  "notes": [
+    { "id": "a", "title": "Groceries", "body": "For the weekend dinner.", "tag": "Personal", "updatedAt": "Today · 9:41 AM", "pinned": false, "archived": false, "reminder": "This evening", "items": [{ "id": "a1", "text": "Lemons", "done": true }, { "id": "a2", "text": "Basil", "done": false }] },
+    { "id": "b", "title": "Read later", "body": "The Art of Stillness.", "tag": "Learning", "updatedAt": "Yesterday", "pinned": false, "archived": false, "reminder": "Tomorrow morning" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "about": "Version 1, saved before checklists (#08a6e00): notes have no items. No schema key.",
+  "schema": null,
+  "notes": [
+    { "id": "1", "title": "Ideas for the weekend", "body": "Try the new farmers market.", "tag": "Personal", "updatedAtMs": 1700000300000, "pinned": true, "archived": false, "reminder": "Later today" },
+    { "id": "2", "title": "Atlas kickoff", "body": "Keep the first milestone small.", "tag": "Work", "updatedAtMs": 1700000200000, "pinned": false, "archived": false, "reminder": "Tomorrow morning", "notificationId": "n-42" }
+  ]
+}
