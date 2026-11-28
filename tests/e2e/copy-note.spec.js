@@ -43,6 +43,7 @@ test('copies unsaved edits without saving them', async ({ page }) => {
   const before = await stored(page);
   await open(page, 'Groceries');
   await dialog(page).getByPlaceholder('Title').fill('Draft title');
+  await dialog(page).getByRole('button', { name: 'Edit note text' }).click();
   await dialog(page).getByPlaceholder('Write freely...').fill('Draft body\n\n');
   await copy(page).click();
   await expect(toast(page)).toHaveText('Copied');
