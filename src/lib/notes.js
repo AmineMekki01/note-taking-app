@@ -45,7 +45,9 @@ const newId = () => `${Date.now().toString(36)}-${idCounter++}-${Math.random().t
 const cleanItems = items => (Array.isArray(items) ? items : []).filter(item => typeof item?.text === 'string').map(item => ({ id: item.id ?? newId(), text: item.text, done: Boolean(item.done) }));
 
 function countWords(text) { const n = text.trim() ? text.trim().split(/\s+/).length : 0; return `${n} ${n === 1 ? 'word' : 'words'}`; }
-const deriveTitle = (title, body, items) => title.trim() || toPlainText(body).trim().split('\n')[0].trim().slice(0, 40) || (items[0]?.text.trim().slice(0, 40) ?? '');
+// First non-empty plain line; over 40 chars it is cut at the last space within 40 (hard cut if none), no '…' since it gets stored.
+const suggestTitle = body => { const line = toPlainText(body).split('\n').map(l => l.trim()).find(Boolean) ?? ''; if (line.length <= 40) return line; const cut = line.slice(0, 41).lastIndexOf(' '); return (cut > 0 ? line.slice(0, cut) : line.slice(0, 40)).trimEnd(); };
+const deriveTitle = (title, body, items) => title.trim() || suggestTitle(body) || (items[0]?.text.trim().slice(0, 40) ?? '');
 
 // Plain text for the clipboard: checklist stays in stored order, empty parts and blank items drop out.
 const noteText = ({ title, body, items }) => [title.trim(), body.trim(), items.filter(item => item.text.trim()).map(item => `- [${item.done ? 'x' : ' '}] ${item.text}`).join('\n')].filter(Boolean).join('\n\n').trim();
@@ -53,4 +55,4 @@ const noteText = ({ title, body, items }) => [title.trim(), body.trim(), items.f
 // Single place that builds a note from a draft: used by the editor save and Today quick add.
 const buildNote = (draft, base) => { const items = (draft.items ?? []).filter(item => item.text.trim()); return { ...(base ? {} : { pinned: false, archived: false }), ...draft, items, id: base?.id ?? newId(), title: deriveTitle(draft.title, draft.body, items), body: draft.body.trim(), updatedAtMs: timestampNow(base?.updatedAtMs) }; };
 
-export { SORTS, SORT_NAMES, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, deriveTitle, noteText, buildNote };
+export { SORTS, SORT_NAMES, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, suggestTitle, deriveTitle, noteText, buildNote };
