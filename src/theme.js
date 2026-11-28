@@ -17,6 +17,7 @@ const ThemeContext = createContext(themes.light);
 const useTheme = () => useContext(ThemeContext);
 
 const TAGS = ['Personal', 'Work', 'Ideas', 'Learning'];
-const REMINDERS = ['No reminder', 'Later today', 'Tomorrow morning', 'Next week'];
+const PICK = 'Pick date & time';
+const REMINDERS = ['No reminder', 'Later today', 'Tomorrow morning', 'Next week', PICK];
 
-export { palettes, themes, ThemeContext, useTheme, TAGS, REMINDERS };
+export { palettes, themes, ThemeContext, useTheme, TAGS, REMINDERS, PICK };

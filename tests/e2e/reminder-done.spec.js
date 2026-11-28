@@ -39,7 +39,7 @@ test('Done clears only the reminder, updates Today, and survives reload', async 
   await expect(done(page)).toHaveCount(1);
   await expect(page.getByText('EDIT NOTE')).toHaveCount(0);
   // Title, body, tag, pin, archived and updatedAtMs are all untouched.
-  await expect.poll(() => saved(page)).toEqual([{ ...before[0], reminder: 'No reminder' }, before[1], before[2]]);
+  await expect.poll(() => saved(page)).toEqual([{ ...before[0], reminder: 'No reminder', remindAt: null }, before[1], before[2]]);
 
   await tab(page, 'Today');
   await expect(stat(page, 'reminders')).toHaveText('1');

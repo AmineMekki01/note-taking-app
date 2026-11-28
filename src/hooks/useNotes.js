@@ -38,13 +38,13 @@ export function useNotes(prefs) {
   const quickAdd = (text, tag) => {
     const title = text.trim();
     if (!title) return false;
-    setNotes(current => [buildNote({ title, body: '', tag, reminder: 'No reminder' }), ...current]);
+    setNotes(current => [buildNote({ title, body: '', tag, reminder: 'No reminder', remindAt: null }), ...current]);
     return true;
   };
   const togglePin = id => setNotes(current => current.map(note => note.id === id ? { ...note, pinned: !note.pinned } : note));
   // Like togglePin, leaves updatedAtMs alone so the list does not reorder under the finger.
   const toggleItem = (noteId, itemId) => setNotes(current => current.map(note => note.id === noteId ? { ...note, items: note.items.map(item => item.id === itemId ? { ...item, done: !item.done } : item) } : note));
-  const markDone = note => { cancelReminder(note.notificationId); setNotes(current => current.map(n => n.id === note.id ? { ...n, reminder: 'No reminder', notificationId: undefined } : n)); };
+  const markDone = note => { cancelReminder(note.notificationId); setNotes(current => current.map(n => n.id === note.id ? { ...n, reminder: 'No reminder', remindAt: null, notificationId: undefined } : n)); };
   const duplicate = note => { const copy = { ...note, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; setNotes(current => [copy, ...current]); };
   const archive = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.map(note => note.id === id ? { ...note, archived: true, notificationId: undefined, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); };
   // Restoring (including Undo) does not reschedule the reminder notification that archive() cancelled.
