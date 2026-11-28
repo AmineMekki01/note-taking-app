@@ -1,18 +1,15 @@
 import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import * as Notifications from 'expo-notifications';
 import appJson from './app.json';
 import { C, TAGS, REMINDERS } from './src/theme';
-import { SORTS, SORT_NAMES, STARTER, formatWhen, timestampNow, newId, cleanItems, countWords, noteText, buildNote } from './src/lib/notes';
-import { reminderDate, cancelReminder, scheduleReminder } from './src/lib/reminders';
+import { SORTS, SORT_NAMES, formatWhen, newId, countWords, noteText } from './src/lib/notes';
+import { reminderDate } from './src/lib/reminders';
 import { notify, confirm, writeClipboard } from './src/lib/platform';
 import { styles } from './src/styles';
-
-const NOTES_KEY = '@morrow/notes-v2';
-const PREFS_KEY = '@morrow/preferences-v2';
+import { useNotes } from './src/hooks/useNotes';
+import { usePrefs } from './src/hooks/usePrefs';
 
 class AppErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -28,52 +25,19 @@ export default function App() {
 }
 
 function NotesApp() {
-  const [notes, setNotes] = useState(STARTER);
-  const [hydrated, setHydrated] = useState(false);
-  const [storageCorrupt, setStorageCorrupt] = useState(false);
+  const prefs = usePrefs();
+  const { notifications, setNotifications, theme, setTheme, sort, setSort } = prefs;
+  const notesStore = useNotes(prefs);
+  const { notes, storageCorrupt, togglePin, toggleItem, markDone } = notesStore;
   const [tab, setTab] = useState('Today');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
-  const [sort, setSort] = useState('Newest');
   const [pinnedFirst, setPinnedFirst] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [editor, setEditor] = useState({ open: false, note: null });
-  const [notifications, setNotifications] = useState(true);
-  const [theme, setTheme] = useState('Light');
   const [lastTag, setLastTag] = useState('Personal');
   const [quick, setQuick] = useState('');
   const [undo, setUndo] = useState(null); // { id }: a new object per archive restarts the timer
-
-  useEffect(() => {
-    let mounted = true;
-    Promise.all([AsyncStorage.getItem(NOTES_KEY), AsyncStorage.getItem(PREFS_KEY)]).then(([savedNotes, savedPrefs]) => {
-      if (!mounted) return;
-      let corrupt = false;
-      if (savedNotes !== null) {
-        try {
-          const loaded = JSON.parse(savedNotes);
-          if (!Array.isArray(loaded)) throw new Error('notes not an array');
-          setNotes(loaded.map((note, index) => ({ ...note, items: cleanItems(note.items), updatedAtMs: Number.isFinite(note.updatedAtMs) ? note.updatedAtMs : Date.now() - index })));
-        } catch (_) { corrupt = true; }
-      }
-      if (savedPrefs !== null) {
-        try {
-          const prefs = JSON.parse(savedPrefs);
-          if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) throw new Error('prefs not an object');
-          setNotifications(prefs.notifications ?? true); setTheme(prefs.theme ?? 'Light');
-          setSort(SORT_NAMES.includes(prefs.sort) ? prefs.sort : 'Newest');
-        } catch (_) { corrupt = true; }
-      }
-      setStorageCorrupt(corrupt);
-      setHydrated(true);
-    }).catch(() => mounted && setHydrated(true));
-    return () => { mounted = false; };
-  }, []);
-
-  useEffect(() => { if (hydrated && !storageCorrupt) AsyncStorage.setItem(NOTES_KEY, JSON.stringify(notes)).catch(() => {}); }, [notes, hydrated, storageCorrupt]);
-  // ponytail: turning this back on doesn't reschedule existing reminders, only new saves do.
-  useEffect(() => { if (hydrated && !notifications) Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); }, [notifications, hydrated]);
-  useEffect(() => { if (hydrated && !storageCorrupt) AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ notifications, theme, sort })).catch(() => {}); }, [notifications, theme, sort, hydrated, storageCorrupt]);
 
   useEffect(() => {
     if (!undo) return;
@@ -100,31 +64,17 @@ function NotesApp() {
   const saveNote = async (draft, keepOpen) => {
     if (!draft.title.trim() && !draft.body.trim() && !draft.items.some(item => item.text.trim())) { notify('Add a thought', 'Write a title or a note before saving.'); return false; }
     const base = editor.note;
-    const update = buildNote(draft, base);
     setLastTag(draft.tag);
     if (!keepOpen) closeEditor();
-    const notificationId = await scheduleReminder({ ...update, notificationId: base?.notificationId }, notifications);
-    setNotes(current => base
-      ? current.map(note => note.id === update.id ? { ...note, ...update, notificationId, updatedAtMs: timestampNow(note.updatedAtMs) } : note)
-      : [{ ...update, notificationId }, ...current]);
+    await notesStore.save(draft, base);
   };
-  const quickAdd = text => {
-    const title = text.trim();
-    if (!title) return;
-    setNotes(current => [buildNote({ title, body: '', tag: lastTag, reminder: 'No reminder' }), ...current]);
-    setQuick('');
-  };
-  const togglePin = id => setNotes(current => current.map(note => note.id === id ? { ...note, pinned: !note.pinned } : note));
-  // Like togglePin, leaves updatedAtMs alone so the list does not reorder under the finger.
-  const toggleItem = (noteId, itemId) => setNotes(current => current.map(note => note.id === noteId ? { ...note, items: note.items.map(item => item.id === itemId ? { ...item, done: !item.done } : item) } : note));
-  const markDone = note => { cancelReminder(note.notificationId); setNotes(current => current.map(n => n.id === note.id ? { ...n, reminder: 'No reminder', notificationId: undefined } : n)); };
-  const duplicate = note => { const copy = { ...note, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; setNotes(current => [copy, ...current]); closeEditor(); };
-  const archive = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.map(note => note.id === id ? { ...note, archived: true, notificationId: undefined, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); setUndo({ id }); closeEditor(); };
-  // Restoring (including Undo) does not reschedule the reminder notification that archive() cancelled.
-  const restore = id => { setNotes(current => current.map(note => note.id === id ? { ...note, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); closeEditor(); };
-  const remove = id => confirm('Delete this note?', 'This action cannot be undone.', 'Delete', () => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.filter(note => note.id !== id)); closeEditor(); });
-  const resetNotes = () => confirm('Reset sample notes?', 'This replaces every saved note on this device with the three sample notes.', 'Reset', () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setTab('Today'); setShowArchived(false); });
-  const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setNotifications(true); setTheme('Light'); setSort('Newest'); setStorageCorrupt(false); setTab('Today'); setShowArchived(false); });
+  const quickAdd = text => { if (notesStore.quickAdd(text, lastTag)) setQuick(''); };
+  const duplicate = note => { notesStore.duplicate(note); closeEditor(); };
+  const archive = id => { notesStore.archive(id); setUndo({ id }); closeEditor(); };
+  const restore = id => { notesStore.restore(id); closeEditor(); };
+  const remove = id => confirm('Delete this note?', 'This action cannot be undone.', 'Delete', () => { notesStore.remove(id); closeEditor(); });
+  const resetNotes = () => confirm('Reset sample notes?', 'This replaces every saved note on this device with the three sample notes.', 'Reset', () => { notesStore.reset(); setTab('Today'); setShowArchived(false); });
+  const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { notesStore.resetCorrupt(); setTab('Today'); setShowArchived(false); });
   // Equal labels skip the date diff: reminderDate reads the clock, so it would differ by ms and break the tie-break.
   const nextReminder = [...reminders].sort((a, b) => (a.reminder === b.reminder ? 0 : reminderDate(a.reminder) - reminderDate(b.reminder)) || (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0))[0];
 
