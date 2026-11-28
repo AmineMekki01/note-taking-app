@@ -14,4 +14,4 @@ await page.addInitScript(() => {
 await page.goto('/');
 ```
 
-Use the same shapes App.js stores. Each test gets a fresh browser context, so state never leaks between tests.
+Use the same shapes `src/storage/storage.js` stores. Each test gets a fresh browser context, so state never leaks between tests.
