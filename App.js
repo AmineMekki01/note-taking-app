@@ -26,7 +26,7 @@ function NotesApp() {
   const [filter, setFilter] = useState('All');
   const [pinnedFirst, setPinnedFirst] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const [editor, setEditor] = useState({ open: false, note: null });
+  const [editor, setEditor] = useState({ open: false, note: null }); // title: prefill for a new note made from a [[link]]
   const [lastTag, setLastTag] = useState('Personal');
   const [quick, setQuick] = useState('');
   const [undo, setUndo] = useState(null); // { id }: a new object per archive restarts the timer
@@ -77,7 +77,7 @@ function NotesApp() {
         pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} showArchived={showArchived} setShowArchived={setShowArchived} quick={quick} setQuick={setQuick} quickAdd={quickAdd}
         undo={undo} onUndo={() => { restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
-      <Editor visible={editor.open} note={editor.note} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
+      <Editor visible={editor.open} note={editor.note} newTitle={editor.title} notes={notes} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
     </View>
   </SafeAreaView></ThemeContext.Provider>;
 }
