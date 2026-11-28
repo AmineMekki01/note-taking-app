@@ -24,6 +24,19 @@ const formatWhen = ms => {
   return days === 1 ? 'Yesterday' : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 };
 
+// Stored remindAt is untrusted: anything but a finite number means no picked time (a legacy label-only note).
+const remindAtOf = note => Number.isFinite(note?.remindAt) ? note.remindAt : null;
+// 'Today, 14:30' / 'Tomorrow, 09:00' / 'Tue 1 Dec, 14:30', with the year when it isn't this year.
+const formatReminder = (ms, now = Date.now()) => {
+  const d = new Date(ms);
+  const days = Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (days === 0) return `Today, ${time}`;
+  if (days === 1) return `Tomorrow, ${time}`;
+  const year = d.getFullYear() === new Date(now).getFullYear() ? '' : ` ${d.getFullYear()}`;
+  return `${d.toLocaleDateString([], { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString([], { month: 'short' })}${year}, ${time}`;
+};
+
 const timestampNow = previous => Math.max(Date.now(), (previous ?? 0) + 1);
 let idCounter = 0;
 const newId = () => `${Date.now().toString(36)}-${idCounter++}-${Math.random().toString(36).slice(2, 8)}`;
@@ -40,4 +53,4 @@ const noteText = ({ title, body, items }) => [title.trim(), body.trim(), items.f
 // Single place that builds a note from a draft: used by the editor save and Today quick add.
 const buildNote = (draft, base) => { const items = (draft.items ?? []).filter(item => item.text.trim()); return { ...(base ? {} : { pinned: false, archived: false }), ...draft, items, id: base?.id ?? newId(), title: deriveTitle(draft.title, draft.body, items), body: draft.body.trim(), updatedAtMs: timestampNow(base?.updatedAtMs) }; };
 
-export { SORTS, SORT_NAMES, STARTER, newestFirst, byTitle, formatWhen, timestampNow, newId, cleanItems, countWords, deriveTitle, noteText, buildNote };
+export { SORTS, SORT_NAMES, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, deriveTitle, noteText, buildNote };

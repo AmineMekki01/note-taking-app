@@ -2,8 +2,9 @@ import * as Notifications from 'expo-notifications';
 
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: false, shouldSetBadge: false }) });
 
-const reminderDate = label => {
-  const d = new Date();
+// from: one shared clock lets callers compare labels without ms drift.
+const reminderDate = (label, from = Date.now()) => {
+  const d = new Date(from);
   if (label === 'Later today') d.setHours(d.getHours() + 3);
   else if (label === 'Tomorrow morning') { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); }
   else if (label === 'Next week') { d.setDate(d.getDate() + 7); d.setHours(9, 0, 0, 0); }
@@ -16,8 +17,9 @@ const cancelReminder = id => id ? Notifications.cancelScheduledNotificationAsync
 // Replaces any existing notification for the note; returns the new id (or undefined if none scheduled).
 const scheduleReminder = async (note, enabled) => {
   await cancelReminder(note.notificationId);
-  const date = enabled && reminderDate(note.reminder);
-  if (!date) return undefined;
+  // Past times are skipped: an unchanged passed reminder can still be saved with an edited body.
+  if (!enabled || !(note.remindAt > Date.now())) return undefined;
+  const date = new Date(note.remindAt);
   try {
     const { status } = await Notifications.requestPermissionsAsync();
     if (status !== 'granted') return undefined;

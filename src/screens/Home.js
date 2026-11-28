@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TAGS, useTheme } from '../theme';
-import { SORTS } from '../lib/notes';
+import { SORTS, remindAtOf } from '../lib/notes';
 import { toPlainText } from '../lib/markdown';
 import { reminderDate } from '../lib/reminders';
 import { Header } from '../components/Header';
@@ -26,8 +26,10 @@ function Home({ settings, tab, notes, active, archivedCount, query, setQuery, fi
     }).sort(SORTS[sort]);
     return pinnedFirst ? [...sorted.filter(n => n.pinned), ...sorted.filter(n => !n.pinned)] : sorted;
   }, [notes, query, filter, sort, pinnedFirst, showArchived]);
-  // Equal labels skip the date diff: reminderDate reads the clock, so it would differ by ms and break the tie-break.
-  const nextReminder = [...reminders].sort((a, b) => (a.reminder === b.reminder ? 0 : reminderDate(a.reminder) - reminderDate(b.reminder)) || (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0))[0];
+  // Legacy label-only notes go through reminderDate from one shared now, so equal labels tie exactly.
+  const now = Date.now();
+  const dueAt = note => remindAtOf(note) ?? reminderDate(note.reminder, now);
+  const nextReminder = [...reminders].sort((a, b) => (dueAt(a) - dueAt(b)) || (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0))[0];
 
   return <>
       {tab === 'Settings' ? settings : <>
