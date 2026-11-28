@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { C } from '../theme';
+import { useTheme } from '../theme';
 import { newId } from '../lib/notes';
-import { styles } from '../styles';
 
 // Open items show first; the stored order never changes, so unticking puts an item back.
 function Checklist({ items, onChange }) {
+  const { colors: C, styles } = useTheme();
   const [focusId, setFocusId] = useState(null); // the just-added item, until its input takes focus
   const update = (id, changes) => onChange(items.map(item => item.id === id ? { ...item, ...changes } : item));
   const add = () => { const id = newId(); onChange([...items, { id, text: '', done: false }]); setFocusId(id); };
