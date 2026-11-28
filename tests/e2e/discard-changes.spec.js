@@ -46,7 +46,7 @@ for (const [name, open] of [['an existing', openNote], ['a new', openNew]]) {
 
 const EDITS = {
   title: page => title(page).fill('Groceries '),
-  body: page => body(page).fill('Changed'),
+  body: async page => { await button(page, 'Edit note text').click(); await body(page).fill('Changed'); },
   'item text': page => editor(page).getByLabel('Item text').fill('Oat milk'),
   'item checked': page => editor(page).getByRole('checkbox', { name: 'Milk' }).click(),
   'added empty item': page => button(page, 'Add item').click(),
@@ -101,6 +101,7 @@ test('discarding a new note creates nothing', async ({ page }) => {
 
 test('Esc asks, Esc again keeps editing and returns focus to the field', async ({ page }) => {
   await openNote(page);
+  await button(page, 'Edit note text').click();
   await body(page).fill('Changed');
   for (let round = 0; round < 2; round++) {
     await page.keyboard.press('Escape');
@@ -157,6 +158,7 @@ test('after Save & add another the blank form closes without a prompt', async ({
 
 test('Save changes and Save note close without a prompt', async ({ page }) => {
   await openNote(page);
+  await button(page, 'Edit note text').click();
   await body(page).fill('Changed');
   await editor(page).getByText('Save changes').click();
   await closedWithoutPrompt(page);

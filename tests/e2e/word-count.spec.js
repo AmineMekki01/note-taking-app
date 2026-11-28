@@ -30,6 +30,7 @@ test('new cards say "1 word" and "0 words", and editing the body updates the cou
   await count(page, 'Blank', '0 words');
 
   await page.getByText('Single', { exact: true }).click();
+  await page.getByRole('button', { name: 'Edit note text' }).click();
   await page.getByPlaceholder('Write freely...').fill('Now there are five words');
   await page.getByText('Save changes', { exact: true }).click();
   await count(page, 'Single', '5 words');
