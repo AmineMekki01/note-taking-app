@@ -20,6 +20,12 @@ test('bold, italic with * and _, and nested bold+italic', () => {
   expect(toPlainText('**Buy** milk, *soon*, _please_ and ***now***')).toBe('Buy milk, soon, please and now');
 });
 
+test('single-character spans close at the nearest marker', () => {
+  expect(parse('**a** and **b**')[0].spans).toEqual([{ text: 'a', bold: true }, { text: ' and ' }, { text: 'b', bold: true }]);
+  expect(parse('*1* and *2*')[0].spans).toEqual([{ text: '1', italic: true }, { text: ' and ' }, { text: '2', italic: true }]);
+  expect(parse('_a_ and _b_')[0].spans).toEqual([{ text: 'a', italic: true }, { text: ' and ' }, { text: 'b', italic: true }]);
+});
+
 test('- and * bullets, and 1. lists keep their numbers in plain text', () => {
   expect(parse('- a\n* b\n1. c\n2. d')).toEqual([
     { type: 'bullet', items: [[{ text: 'a' }], [{ text: 'b' }]] },

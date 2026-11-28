@@ -17,10 +17,10 @@ function inline(text) {
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, url) => hold(t, url))
     .replace(/https?:\/\/[^\s<>\u0005]*[^\s<>.,;:!?'")\]\u0005]/g, url => hold(url, url))
     // Openers need a non-space after them and closers a non-space before them, so `2 * 3 * 4` stays.
-    .replace(/\*\*(\S(?:.*?\S)?)\*\*/g, `${BOLD_ON}$1${BOLD_OFF}`)
-    .replace(/(^|[^*])\*([^\s*](?:.*?[^\s*])?)\*(?!\*)/g, `$1${IT_ON}$2${IT_OFF}`)
+    .replace(/\*\*(\S(?:.*?\S)??)\*\*/g, `${BOLD_ON}$1${BOLD_OFF}`)
+    .replace(/(^|[^*])\*([^\s*](?:.*?[^\s*])??)\*(?!\*)/g, `$1${IT_ON}$2${IT_OFF}`)
     // `_` only at word edges, so snake_case_name stays.
-    .replace(/(^|\W)_([^\s_](?:.*?[^\s_])?)_(?!\w)/g, `$1${IT_ON}$2${IT_OFF}`);
+    .replace(/(^|\W)_([^\s_](?:.*?[^\s_])??)_(?!\w)/g, `$1${IT_ON}$2${IT_OFF}`);
   const spans = [];
   let bold = false, italic = false;
   const push = (t, url) => {
