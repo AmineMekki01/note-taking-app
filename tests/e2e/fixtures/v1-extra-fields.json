@@ -1,0 +1,8 @@
+{
+  "about": "Version 1 with fields this build doesn't know (e.g. written by a later feature). They must be kept. No schema key.",
+  "schema": null,
+  "notes": [
+    { "id": "x", "title": "Trip plan", "body": "Book the train.", "tag": "Ideas", "updatedAtMs": 1700000100000, "pinned": false, "archived": false, "reminder": "Next week", "color": "#F3D8E8", "attachments": [{ "uri": "file:///ticket.pdf" }], "items": [{ "id": "x1", "text": "Train tickets", "done": false }] },
+    { "id": "y", "title": "Standup notes", "body": "Ship the migration.", "tag": "Work", "updatedAtMs": 1700000000000, "pinned": false, "archived": false, "reminder": "Later today", "meta": { "source": "import" } }
+  ]
+}
