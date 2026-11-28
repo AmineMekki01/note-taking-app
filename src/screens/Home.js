@@ -3,6 +3,7 @@ import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TAGS, useTheme } from '../theme';
 import { SORTS } from '../lib/notes';
+import { toPlainText } from '../lib/markdown';
 import { reminderDate } from '../lib/reminders';
 import { Header } from '../components/Header';
 import { TodayHero } from '../components/TodayHero';
@@ -20,7 +21,7 @@ function Home({ settings, tab, notes, active, archivedCount, query, setQuery, fi
   const filteredNotes = useMemo(() => {
     const source = showArchived ? notes.filter(note => note.archived) : active;
     const sorted = source.filter(note => {
-      const text = `${note.title} ${note.body} ${note.tag} ${(note.items ?? []).map(item => item.text).join(' ')}`.toLowerCase();
+      const text = `${note.title} ${note.body} ${toPlainText(note.body)} ${note.tag} ${(note.items ?? []).map(item => item.text).join(' ')}`.toLowerCase();
       return text.includes(query.toLowerCase()) && (filter === 'All' || note.tag === filter);
     }).sort(SORTS[sort]);
     return pinnedFirst ? [...sorted.filter(n => n.pinned), ...sorted.filter(n => !n.pinned)] : sorted;

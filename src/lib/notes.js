@@ -1,3 +1,5 @@
+import { toPlainText } from './markdown';
+
 const newestFirst = (a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
 const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'accent', numeric: true }); // 'accent' = ignore case only; numeric = 2 before 10
 // Key order is the order the sort picker lists them.
@@ -30,7 +32,7 @@ const newId = () => `${Date.now().toString(36)}-${idCounter++}-${Math.random().t
 const cleanItems = items => (Array.isArray(items) ? items : []).filter(item => typeof item?.text === 'string').map(item => ({ id: item.id ?? newId(), text: item.text, done: Boolean(item.done) }));
 
 function countWords(text) { const n = text.trim() ? text.trim().split(/\s+/).length : 0; return `${n} ${n === 1 ? 'word' : 'words'}`; }
-const deriveTitle = (title, body, items) => title.trim() || body.trim().split('\n')[0].trim().slice(0, 40) || (items[0]?.text.trim().slice(0, 40) ?? '');
+const deriveTitle = (title, body, items) => title.trim() || toPlainText(body).trim().split('\n')[0].trim().slice(0, 40) || (items[0]?.text.trim().slice(0, 40) ?? '');
 
 // Plain text for the clipboard: checklist stays in stored order, empty parts and blank items drop out.
 const noteText = ({ title, body, items }) => [title.trim(), body.trim(), items.filter(item => item.text.trim()).map(item => `- [${item.done ? 'x' : ' '}] ${item.text}`).join('\n')].filter(Boolean).join('\n\n').trim();
