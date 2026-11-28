@@ -1,10 +1,10 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { C } from '../theme';
-import { styles } from '../styles';
+import { useTheme } from '../theme';
 
 function CardChecklist({ items, onToggle }) {
+  const { colors: C, styles } = useTheme();
   const done = items.filter(item => item.done).length;
   return <View>
     <Text style={[styles.editorMetaText, styles.cardProgress]} accessibilityLabel={`${done} of ${items.length} done`}>{done}/{items.length} done</Text>
