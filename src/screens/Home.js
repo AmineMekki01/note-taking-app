@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { C, TAGS } from '../theme';
+import { TAGS, useTheme } from '../theme';
 import { SORTS } from '../lib/notes';
 import { reminderDate } from '../lib/reminders';
-import { styles } from '../styles';
 import { Header } from '../components/Header';
 import { TodayHero } from '../components/TodayHero';
 import { Stat } from '../components/Stat';
@@ -16,6 +15,7 @@ import { EmptyState } from '../components/EmptyState';
 // Today, Notes and Reminders list view, plus the FAB and undo toast. On the Settings tab it shows `settings` instead of the list,
 // so the FAB and toast keep their place. List state lives in App so it survives a trip to Settings.
 function Home({ settings, tab, notes, active, archivedCount, query, setQuery, filter, setFilter, sort, setSort, pinnedFirst, setPinnedFirst, showArchived, setShowArchived, quick, setQuick, quickAdd, undo, onUndo, openNew, openNote, togglePin, toggleItem, markDone }) {
+  const { colors: C, styles } = useTheme();
   const reminders = active.filter(note => note.reminder !== 'No reminder');
   const filteredNotes = useMemo(() => {
     const source = showArchived ? notes.filter(note => note.archived) : active;
@@ -39,7 +39,7 @@ function Home({ settings, tab, notes, active, archivedCount, query, setQuery, fi
         {tab === 'Notes' && !showArchived && <Filters filter={filter} setFilter={setFilter} sort={sort} setSort={setSort} pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} pinnedCount={active.filter(n => n.pinned).length} counts={Object.fromEntries(['All', ...TAGS].map(tag => [tag, tag === 'All' ? active.length : active.filter(note => note.tag === tag).length]))} />}
         <FlatList data={tab === 'Reminders' && !showArchived ? filteredNotes.filter(note => note.reminder !== 'No reminder') : filteredNotes} keyExtractor={item => item.id} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false} ListEmptyComponent={<EmptyState archived={showArchived} reminders={tab === 'Reminders'} query={query} onClear={() => setQuery('')} onCreate={openNew} />} renderItem={({ item }) => <NoteCard item={item} onOpen={() => openNote(item)} onPin={() => togglePin(item.id)} onToggleItem={itemId => toggleItem(item.id, itemId)} onDone={tab === 'Reminders' ? () => markDone(item) : undefined} />} />
       </>}
-      {tab !== 'Today' && <Pressable accessibilityRole="button" accessibilityLabel="Create a new note" style={styles.fab} onPress={openNew}><Ionicons name="add" size={28} color="#fff" /></Pressable>}
+      {tab !== 'Today' && <Pressable accessibilityRole="button" accessibilityLabel="Create a new note" style={styles.fab} onPress={openNew}><Ionicons name="add" size={28} color={C.onAccent} /></Pressable>}
       {notes.some(note => note.id === undo?.id && note.archived) && <View testID="undo-toast" accessibilityLiveRegion="polite" aria-live="polite" style={[styles.toast, tab === 'Today' && styles.toastWide]}><Text style={styles.toastText}>Note archived</Text><Pressable accessibilityRole="button" accessibilityLabel="Undo archive" style={styles.toastBtn} onPress={() => { onUndo(); }}><Text style={styles.toastBtnText}>Undo</Text></Pressable></View>}
   </>;
 }

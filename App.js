@@ -2,9 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { C } from './src/theme';
+import { themes, ThemeContext } from './src/theme';
 import { notify, confirm } from './src/lib/platform';
-import { styles } from './src/styles';
 import { useNotes } from './src/hooks/useNotes';
 import { usePrefs } from './src/hooks/usePrefs';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
@@ -31,6 +30,8 @@ function NotesApp() {
   const [lastTag, setLastTag] = useState('Personal');
   const [quick, setQuick] = useState('');
   const [undo, setUndo] = useState(null); // { id }: a new object per archive restarts the timer
+  const current = themes[theme === 'Warm' ? 'warm' : 'light'];
+  const { colors: C, styles } = current;
 
   useEffect(() => {
     if (!undo) return;
@@ -60,9 +61,9 @@ function NotesApp() {
   const resetNotes = () => confirm('Reset sample notes?', 'This replaces every saved note on this device with the three sample notes.', 'Reset', () => { notesStore.reset(); setTab('Today'); setShowArchived(false); });
   const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { notesStore.resetCorrupt(); setTab('Today'); setShowArchived(false); });
 
-  return <SafeAreaView style={[styles.safe, theme === 'Warm' && styles.warm]}>
+  return <ThemeContext.Provider value={current}><SafeAreaView style={styles.safe}>
     <StatusBar style="dark" />
-    <View style={[styles.app, theme === 'Warm' && styles.warmApp]}>
+    <View style={styles.app}>
       {storageCorrupt && <View accessibilityRole="alert" testID="storage-banner" style={styles.banner}>
         <Ionicons name="alert-circle-outline" size={22} color={C.red} />
         <View style={styles.bannerCopy}>
@@ -78,5 +79,5 @@ function NotesApp() {
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
       <Editor visible={editor.open} note={editor.note} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
     </View>
-  </SafeAreaView>;
+  </SafeAreaView></ThemeContext.Provider>;
 }
