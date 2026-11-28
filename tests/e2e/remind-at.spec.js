@@ -121,6 +121,7 @@ test('hero puts the earliest remindAt first; Done clears remindAt', async ({ pag
   await expect(hero(page)).toContainText('Soon');
   await expect(hero(page)).toContainText(/Today, .* · Work/);
   await tab(page, 'Reminders');
-  await page.getByRole('button', { name: 'Mark reminder done' }).last().click();
+  // Reminders tab is in time order: Soon (11:00) comes before Later today (13:00).
+  await page.getByRole('button', { name: 'Mark reminder done' }).first().click();
   await expect.poll(async () => (await stored(page)).find(n => n.id === 'soon')).toMatchObject({ reminder: 'No reminder', remindAt: null });
 });
