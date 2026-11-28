@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, Text, View } from 'react-native';
+import { Pressable, SafeAreaView, Text, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { themes, ThemeContext } from './src/theme';
+import { themeFor, ThemeContext } from './src/theme';
 import { notify, confirm } from './src/lib/platform';
 import { useNotes } from './src/hooks/useNotes';
 import { usePrefs } from './src/hooks/usePrefs';
@@ -30,7 +30,8 @@ function NotesApp() {
   const [lastTag, setLastTag] = useState('Personal');
   const [quick, setQuick] = useState('');
   const [undo, setUndo] = useState(null); // { id }: a new object per archive restarts the timer
-  const current = themes[theme === 'Warm' ? 'warm' : 'light'];
+  const scheme = useColorScheme(); // live: re-renders when the OS appearance changes
+  const current = themeFor(theme, scheme);
   const { colors: C, styles } = current;
 
   useEffect(() => {
@@ -62,7 +63,7 @@ function NotesApp() {
   const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { notesStore.resetCorrupt(); setTab('Today'); setShowArchived(false); });
 
   return <ThemeContext.Provider value={current}><SafeAreaView style={styles.safe}>
-    <StatusBar style="dark" />
+    <StatusBar style={current.scheme === 'dark' ? 'light' : 'dark'} />
     <View style={styles.app}>
       {storageCorrupt && <View accessibilityRole="alert" testID="storage-banner" style={styles.banner}>
         <Ionicons name="alert-circle-outline" size={22} color={C.red} />
