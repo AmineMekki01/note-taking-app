@@ -1,0 +1,41 @@
+const newestFirst = (a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
+const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'accent', numeric: true }); // 'accent' = ignore case only; numeric = 2 before 10
+// Key order is the order the sort picker lists them.
+const SORTS = {
+  'Newest': newestFirst,
+  'Oldest': (a, b) => newestFirst(b, a),
+  'Title A–Z': (a, b) => byTitle(a, b) || newestFirst(a, b),
+  'Title Z–A': (a, b) => byTitle(b, a) || newestFirst(a, b),
+  'Pinned': (a, b) => Number(b.pinned) - Number(a.pinned) || newestFirst(a, b),
+};
+const SORT_NAMES = Object.keys(SORTS);
+const STARTER = [
+  { id: '1', title: 'Ideas for the weekend', body: 'Try the new farmers market, then take the long way home through the park.', tag: 'Personal', updatedAtMs: Date.now(), pinned: true, archived: false, reminder: 'Later today' },
+  { id: '2', title: 'Project Atlas kickoff', body: 'Keep the first milestone small. We need a shared definition of done before Friday.', tag: 'Work', updatedAtMs: Date.now() - 86400000, pinned: false, archived: false, reminder: 'Tomorrow morning' },
+  { id: '3', title: 'Books I want to remember', body: 'Four Thousand Weeks — Oliver Burkeman. The Art of Stillness — Pico Iyer.', tag: 'Learning', updatedAtMs: Date.now() - 172800000, pinned: false, archived: false, reminder: 'No reminder' },
+];
+
+const formatWhen = ms => {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5);
+  const d = new Date(ms);
+  if (days <= 0) return `Today · ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  return days === 1 ? 'Yesterday' : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
+
+const timestampNow = previous => Math.max(Date.now(), (previous ?? 0) + 1);
+let idCounter = 0;
+const newId = () => `${Date.now().toString(36)}-${idCounter++}-${Math.random().toString(36).slice(2, 8)}`;
+
+// Stored items are untrusted: keep only objects with a string text.
+const cleanItems = items => (Array.isArray(items) ? items : []).filter(item => typeof item?.text === 'string').map(item => ({ id: item.id ?? newId(), text: item.text, done: Boolean(item.done) }));
+
+function countWords(text) { const n = text.trim() ? text.trim().split(/\s+/).length : 0; return `${n} ${n === 1 ? 'word' : 'words'}`; }
+const deriveTitle = (title, body, items) => title.trim() || body.trim().split('\n')[0].trim().slice(0, 40) || (items[0]?.text.trim().slice(0, 40) ?? '');
+
+// Plain text for the clipboard: checklist stays in stored order, empty parts and blank items drop out.
+const noteText = ({ title, body, items }) => [title.trim(), body.trim(), items.filter(item => item.text.trim()).map(item => `- [${item.done ? 'x' : ' '}] ${item.text}`).join('\n')].filter(Boolean).join('\n\n').trim();
+
+// Single place that builds a note from a draft: used by the editor save and Today quick add.
+const buildNote = (draft, base) => { const items = (draft.items ?? []).filter(item => item.text.trim()); return { ...(base ? {} : { pinned: false, archived: false }), ...draft, items, id: base?.id ?? newId(), title: deriveTitle(draft.title, draft.body, items), body: draft.body.trim(), updatedAtMs: timestampNow(base?.updatedAtMs) }; };
+
+export { SORTS, SORT_NAMES, STARTER, newestFirst, byTitle, formatWhen, timestampNow, newId, cleanItems, countWords, deriveTitle, noteText, buildNote };
