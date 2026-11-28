@@ -1,0 +1,47 @@
+import React, { useMemo } from 'react';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { C, TAGS } from '../theme';
+import { SORTS } from '../lib/notes';
+import { reminderDate } from '../lib/reminders';
+import { styles } from '../styles';
+import { Header } from '../components/Header';
+import { TodayHero } from '../components/TodayHero';
+import { Stat } from '../components/Stat';
+import { Search } from '../components/Search';
+import { NoteCard } from '../components/NoteCard';
+import { Filters } from '../components/Filters';
+import { EmptyState } from '../components/EmptyState';
+
+// Today, Notes and Reminders list view, plus the FAB and undo toast. On the Settings tab it shows `settings` instead of the list,
+// so the FAB and toast keep their place. List state lives in App so it survives a trip to Settings.
+function Home({ settings, tab, notes, active, archivedCount, query, setQuery, filter, setFilter, sort, setSort, pinnedFirst, setPinnedFirst, showArchived, setShowArchived, quick, setQuick, quickAdd, undo, onUndo, openNew, openNote, togglePin, toggleItem, markDone }) {
+  const reminders = active.filter(note => note.reminder !== 'No reminder');
+  const filteredNotes = useMemo(() => {
+    const source = showArchived ? notes.filter(note => note.archived) : active;
+    const sorted = source.filter(note => {
+      const text = `${note.title} ${note.body} ${note.tag} ${(note.items ?? []).map(item => item.text).join(' ')}`.toLowerCase();
+      return text.includes(query.toLowerCase()) && (filter === 'All' || note.tag === filter);
+    }).sort(SORTS[sort]);
+    return pinnedFirst ? [...sorted.filter(n => n.pinned), ...sorted.filter(n => !n.pinned)] : sorted;
+  }, [notes, query, filter, sort, pinnedFirst, showArchived]);
+  // Equal labels skip the date diff: reminderDate reads the clock, so it would differ by ms and break the tie-break.
+  const nextReminder = [...reminders].sort((a, b) => (a.reminder === b.reminder ? 0 : reminderDate(a.reminder) - reminderDate(b.reminder)) || (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0))[0];
+
+  return <>
+      {tab === 'Settings' ? settings : <>
+        <Header tab={tab} activeCount={active.length} />
+        {tab === 'Today' && <TextInput value={quick} onChangeText={setQuick} onSubmitEditing={() => quickAdd(quick)} blurOnSubmit={false} returnKeyType="done" placeholder="Quick add a note..." placeholderTextColor={C.muted} style={styles.quickAdd} testID="quick-add" />}
+        {tab === 'Today' && <TodayHero nextReminder={nextReminder} onNew={openNew} />}
+        {tab === 'Today' && <View style={styles.stats}><Stat icon="document-text-outline" value={active.length} label="active notes" /><Stat icon="alarm-outline" value={reminders.length} label="reminders" /><Stat icon="star-outline" value={active.filter(n => n.pinned).length} label="starred" /></View>}
+        <View style={styles.sectionRow}><View><Text style={styles.sectionTitle}>{showArchived ? 'Archive' : tab === 'Reminders' ? 'On your radar' : tab === 'Notes' ? 'Your library' : 'Recent thoughts'}</Text><Text style={styles.sectionCaption}>{showArchived ? 'Notes you put aside' : `${filteredNotes.length} ${filteredNotes.length === 1 ? 'note' : 'notes'} to explore`}</Text></View>{tab === 'Notes' && <Pressable accessibilityRole="button" accessibilityLabel={showArchived ? 'View active notes' : `View archived notes, ${archivedCount} archived`} testID="archive-toggle" onPress={() => setShowArchived(v => !v)}><Text style={styles.actionText}>{showArchived ? 'View active' : `Archive · ${archivedCount}`}</Text></Pressable>}</View>
+        <Search value={query} onChange={setQuery} onClear={() => setQuery('')} />
+        {tab === 'Notes' && !showArchived && <Filters filter={filter} setFilter={setFilter} sort={sort} setSort={setSort} pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} pinnedCount={active.filter(n => n.pinned).length} counts={Object.fromEntries(['All', ...TAGS].map(tag => [tag, tag === 'All' ? active.length : active.filter(note => note.tag === tag).length]))} />}
+        <FlatList data={tab === 'Reminders' && !showArchived ? filteredNotes.filter(note => note.reminder !== 'No reminder') : filteredNotes} keyExtractor={item => item.id} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false} ListEmptyComponent={<EmptyState archived={showArchived} reminders={tab === 'Reminders'} query={query} onClear={() => setQuery('')} onCreate={openNew} />} renderItem={({ item }) => <NoteCard item={item} onOpen={() => openNote(item)} onPin={() => togglePin(item.id)} onToggleItem={itemId => toggleItem(item.id, itemId)} onDone={tab === 'Reminders' ? () => markDone(item) : undefined} />} />
+      </>}
+      {tab !== 'Today' && <Pressable accessibilityRole="button" accessibilityLabel="Create a new note" style={styles.fab} onPress={openNew}><Ionicons name="add" size={28} color="#fff" /></Pressable>}
+      {notes.some(note => note.id === undo?.id && note.archived) && <View testID="undo-toast" accessibilityLiveRegion="polite" aria-live="polite" style={[styles.toast, tab === 'Today' && styles.toastWide]}><Text style={styles.toastText}>Note archived</Text><Pressable accessibilityRole="button" accessibilityLabel="Undo archive" style={styles.toastBtn} onPress={() => { onUndo(); }}><Text style={styles.toastBtnText}>Undo</Text></Pressable></View>}
+  </>;
+}
+
+export { Home };
