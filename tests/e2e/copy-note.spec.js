@@ -77,13 +77,10 @@ test('closing the editor clears the toast', async ({ page }) => {
 
 test('a failed write says so', async ({ page }) => {
   await open(page, 'Groceries');
-  // Break both web paths: the async API and expo-clipboard's execCommand fallback.
-  await page.evaluate(() => {
-    navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
-    document.execCommand = () => { throw new Error('denied'); };
-  });
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); });
   await copy(page).click();
   await expect(toast(page)).toHaveText("Couldn't copy");
+  expect(await clipboard(page)).toBe('untouched');
 });
 
 test('a blank draft leaves the clipboard alone', async ({ page }) => {
