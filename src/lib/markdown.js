@@ -65,4 +65,60 @@ const toPlainText = md => md.split('\n').map(line => {
   return plain(inline(line));
 }).join('\n');
 
-export { parse, toPlainText };
+// Toolbar edits: applyFormat(text, { start, end }, kind) → { text, selection }, kind is heading | bold | italic | bullet | numbered | link.
+const HEAD_PREFIX = /^#{1,3} /, LIST_PREFIX = /^(?:[-*]|\d+\.) /, KIND_PREFIX = { bullet: /^[-*] /, numbered: /^\d+\. / };
+
+// Runs of `*` count, so italic on **b** adds a third star and bold on ***b*** leaves *b*.
+function wrap(text, start, end, kind) {
+  const n = kind === 'bold' ? 2 : 1;
+  const has = k => kind === 'bold' ? k >= 2 : k % 2 === 1;
+  const stars = (i, step, stop) => { let k = 0; while (i !== stop && text[i] === '*') { k++; i += step; } return k; };
+  const outside = Math.min(stars(start - 1, -1), stars(end, 1));
+  const inside = Math.min(stars(start, 1, end), stars(end - 1, -1, start - 1), Math.floor((end - start) / 2));
+  if (has(outside)) return { text: text.slice(0, start - n) + text.slice(start, end) + text.slice(end + n), selection: { start: start - n, end: end - n } };
+  if (has(inside)) return { text: text.slice(0, start) + text.slice(start + n, end - n) + text.slice(end), selection: { start, end: end - 2 * n } };
+  const m = '*'.repeat(n);
+  return { text: text.slice(0, start) + m + text.slice(start, end) + m + text.slice(end), selection: { start: start + n, end: end + n } };
+}
+
+function prefixLines(text, start, end, kind) {
+  const from = start ? text.lastIndexOf('\n', start - 1) + 1 : 0;
+  // A selection ending right after a line break doesn't touch the next line.
+  let to = text.indexOf('\n', end > start && text[end - 1] === '\n' ? end - 1 : end);
+  if (to < 0) to = text.length;
+  const lines = text.slice(from, to).split('\n');
+  const hits = lines.map(l => kind === 'heading' || l !== '');
+  if (!hits.some(Boolean)) hits.fill(true);
+  const off = kind !== 'heading' && hits.every((h, i) => !h || KIND_PREFIX[kind].test(lines[i]));
+  let count = 0;
+  const edits = lines.map((l, i) => {
+    if (!hits[i]) return { r: 0, a: '' };
+    const old = l.match(kind === 'heading' ? HEAD_PREFIX : LIST_PREFIX)?.[0] ?? '';
+    const a = kind === 'heading' ? (old ? '' : '# ') : off ? '' : kind === 'bullet' ? '- ' : `${++count}. `;
+    return { r: old.length, a };
+  });
+  // Same characters stay selected; a position inside a removed prefix lands after the new one.
+  const map = p => {
+    let delta = 0, o = from;
+    for (let i = 0; i < lines.length; i++) {
+      const c = p - o;
+      if (c <= lines[i].length) return p + delta - Math.min(c, edits[i].r) + edits[i].a.length;
+      delta += edits[i].a.length - edits[i].r;
+      o += lines[i].length + 1;
+    }
+    return p + delta;
+  };
+  const body = lines.map((l, i) => edits[i].a + l.slice(edits[i].r)).join('\n');
+  return { text: text.slice(0, from) + body + text.slice(to), selection: { start: map(start), end: map(end) } };
+}
+
+function applyFormat(text, { start, end }, kind) {
+  if (kind === 'bold' || kind === 'italic') return wrap(text, start, end, kind);
+  if (kind !== 'link') return prefixLines(text, start, end, kind);
+  // The renderer ignores [](), so an empty selection gets a label.
+  const label = text.slice(start, end) || 'link';
+  const url = start + label.length + 3;
+  return { text: `${text.slice(0, start)}[${label}](https://)${text.slice(end)}`, selection: { start: url, end: url + 8 } };
+}
+
+export { parse, toPlainText, applyFormat };
