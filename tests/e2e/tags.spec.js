@@ -98,3 +98,35 @@ test('corrupt tags with readable notes: banner, notes and tags never overwritten
   await expect(page.getByTestId('storage-banner')).toBeVisible(T);
   for (const [k, v] of Object.entries(entries)) expect(await get(page, k)).toBe(v);
 });
+
+// v3 data: tags and notes already migrated.
+const V3_TAGS = [{ id: 'personal', name: 'Personal', color: 'softGreen' }, { id: 'work', name: 'Work', color: 'tagWork' }, { id: 'ideas', name: 'Ideas', color: 'tagIdeas' }, { id: 'learning', name: 'Learning', color: 'tagLearning' }, { id: 'g1', name: 'Garden', color: 'softGreen' }];
+const v3 = (id, title, tagId, reminder = 'No reminder') => ({ id, title, body: '', tagId, updatedAtMs: 100, pinned: false, archived: false, reminder, items: [] });
+
+test("corrupt tags: a note whose tag can't be read shows no tag label, not 'No tag'", async ({ page }) => {
+  await seed(page, { [NOTES]: JSON.stringify([v3('g', 'Tomatoes', 'g1', 'Later today')]), [TAGS]: '{not json', [SCHEMA]: '3' });
+  await open(page);
+  await expect(page.getByTestId('storage-banner')).toBeVisible(T);
+  await expect(page.getByText('Later today', { exact: true })).toBeVisible(); // hero copy is just the reminder
+  await expect(page.getByText(/No tag/)).toHaveCount(0);
+  await notesTab(page);
+  await expect(page.getByText('Tomatoes', { exact: true })).toBeVisible();
+  await expect(page.getByText(/No tag/)).toHaveCount(0);
+});
+
+test('a very long tag name truncates on the filter chip and the card pill at 375px', async ({ page }) => {
+  const LONG = 'A very long tag name that someone typed into an old build of the app';
+  await page.setViewportSize({ width: 375, height: 812 });
+  await seed(page, { [NOTES]: JSON.stringify([v3('x', 'Long tag note', 'long', 'Tomorrow morning')]), [TAGS]: JSON.stringify([...V3_TAGS, { id: 'long', name: LONG, color: 'softGreen' }]), [SCHEMA]: '3' });
+  await open(page);
+  await notesTab(page);
+  const chip = page.getByRole('button', { name: `${LONG} 1 notes` });
+  const box = await chip.boundingBox();
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+  await expect(chip.getByText('1', { exact: true })).toBeInViewport({ ratio: 1 });
+  const pill = page.getByText(LONG, { exact: true }).last();
+  const reminder = page.getByText('◷ Tomorrow morning', { exact: true });
+  const [p, r] = [await pill.boundingBox(), await reminder.boundingBox()];
+  expect(p.height).toBeLessThan(25); // one line
+  expect(r.height).toBeLessThan(20); // reminder not squeezed onto two lines
+});
