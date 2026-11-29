@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SORT_NAMES } from '../lib/notes';
+import { APPEARANCES } from '../theme';
 import { CURRENT_VERSION, migrate } from './migrate';
 
 const NOTES_KEY = '@morrow/notes-v2';
@@ -26,7 +27,7 @@ const loadAll = async () => {
     try {
       const saved = JSON.parse(savedPrefs);
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('prefs not an object');
-      prefs = { notifications: saved.notifications ?? true, theme: saved.theme ?? 'Light', sort: SORT_NAMES.includes(saved.sort) ? saved.sort : 'Newest' };
+      prefs = { notifications: saved.notifications ?? true, theme: APPEARANCES.includes(saved.theme) ? saved.theme : 'System', sort: SORT_NAMES.includes(saved.sort) ? saved.sort : 'Newest' };
     } catch (_) { corrupt = true; }
   }
   return knownVersion ? { ...migrate({ notes, prefs, version }), corrupt } : { notes, prefs, corrupt };

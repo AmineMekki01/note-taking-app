@@ -70,7 +70,8 @@ test.describe('migrate()', () => {
   test.beforeEach(() => { Date.now = () => 5000; });
   test.afterEach(() => { Date.now = realNow; });
 
-  const prefs = { notifications: false, theme: 'Light', sort: 'Oldest' };
+  // Warm passes every step unchanged, so these cases only test the notes steps.
+  const prefs = { notifications: false, theme: 'Warm', sort: 'Oldest' };
   const done = { id: 'i1', text: 'Milk', done: true };
   const cases = [
     ['v1: adds items and keeps unknown fields', 1,
@@ -92,4 +93,15 @@ test.describe('migrate()', () => {
       expect(migrate({ notes, prefs, version })).toEqual({ notes: expected, prefs, version: CURRENT_VERSION });
     });
   }
+
+  const light = { notifications: true, theme: 'Light', sort: 'Newest' };
+  test("v2: a v1 'Light' (the old default) becomes 'System'", () => {
+    expect(migrate({ notes: [], prefs: light, version: 1 }).prefs).toEqual({ ...light, theme: 'System' });
+  });
+  test("v2: 'Light' saved at v2 is a real choice and stays", () => {
+    expect(migrate({ notes: [], prefs: light, version: 2 }).prefs).toEqual(light);
+  });
+  test('v2: missing prefs stay null', () => {
+    expect(migrate({ notes: [], prefs: null, version: 1 }).prefs).toBeNull();
+  });
 });
