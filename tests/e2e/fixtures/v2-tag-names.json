@@ -1,0 +1,9 @@
+{
+  "about": "Version 2, saved before tags were data: note.tag holds a name, one of them ('Garden') not a built-in. No '@morrow/tags' key.",
+  "schema": "2",
+  "notes": [
+    { "id": "w", "title": "Quarterly plan", "body": "Draft the roadmap.", "tag": "Work", "updatedAtMs": 1700000300000, "pinned": false, "archived": false, "reminder": "Tomorrow morning", "items": [] },
+    { "id": "i", "title": "App idea", "body": "A plant watering log.", "tag": "Ideas", "updatedAtMs": 1700000200000, "pinned": false, "archived": false, "reminder": "Next week", "items": [] },
+    { "id": "g", "title": "Tomatoes", "body": "Stake them in May.", "tag": "Garden", "updatedAtMs": 1700000100000, "pinned": false, "archived": false, "reminder": "Later today", "items": [] }
+  ]
+}

@@ -27,8 +27,7 @@ const useTheme = () => useContext(ThemeContext);
 const APPEARANCES = ['System', 'Light', 'Dark', 'Warm'];
 const themeFor = (appearance, scheme) => themes[appearance === 'System' ? (scheme === 'dark' ? 'dark' : 'light') : appearance.toLowerCase()];
 
-const TAGS = ['Personal', 'Work', 'Ideas', 'Learning'];
 const PICK = 'Pick date & time';
 const REMINDERS = ['No reminder', 'Later today', 'Tomorrow morning', 'Next week', PICK];
 
-export { palettes, themes, ThemeContext, useTheme, APPEARANCES, themeFor, TAGS, REMINDERS, PICK };
+export { palettes, themes, ThemeContext, useTheme, APPEARANCES, themeFor, REMINDERS, PICK };

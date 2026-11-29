@@ -90,7 +90,7 @@ test.describe('saved prefs from older builds (no schema key)', () => {
     await expect.poll(() => canvas(page)).toBe(CANVAS.dark);
     await expect(appearanceRow(page)).toHaveAccessibleName('Appearance, System');
     await expect.poll(() => savedTheme(page)).toBe('System');
-    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), SCHEMA)).toBe('2');
+    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), SCHEMA)).toBe('3');
   });
   test('an unknown theme loads System', async ({ page }) => {
     await open(page, { colorScheme: 'light', prefs: { notifications: true, theme: 'Neon', sort: 'Newest' } });
