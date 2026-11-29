@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 const NOTES = '@morrow/notes-v2';
 const PREFS = '@morrow/preferences-v2';
+const TAGS = '@morrow/tags';
 const T = { timeout: 60_000 };
 
 const seed = (page, entries) => page.addInitScript(e => {
@@ -21,6 +22,8 @@ for (const [name, entries, key] of [
   ['invalid notes JSON', { [NOTES]: '{oops' }, NOTES],
   ['notes that are not an array', { [NOTES]: '{}' }, NOTES],
   ['invalid prefs JSON', { [PREFS]: 'nope' }, PREFS],
+  ['invalid tags JSON', { [TAGS]: '[oops' }, TAGS],
+  ['tags that are not a tag list', { [TAGS]: '[{"id":1,"name":"Work"}]' }, TAGS],
 ]) {
   test(`${name}: banner shown, stored value never overwritten`, async ({ page }) => {
     await seed(page, entries);

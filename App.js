@@ -20,14 +20,14 @@ function NotesApp() {
   const prefs = usePrefs();
   const { notifications, setNotifications, theme, setTheme, sort, setSort } = prefs;
   const notesStore = useNotes(prefs);
-  const { notes, storageCorrupt, togglePin, toggleItem, markDone } = notesStore;
+  const { notes, tags, storageCorrupt, togglePin, toggleItem, markDone } = notesStore;
   const [tab, setTab] = useState('Today');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
   const [pinnedFirst, setPinnedFirst] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [editor, setEditor] = useState({ open: false, note: null }); // title: prefill for a new note made from a [[link]]
-  const [lastTag, setLastTag] = useState('Personal');
+  const [lastTag, setLastTag] = useState('personal'); // a tag id
   const [quick, setQuick] = useState('');
   const [undo, setUndo] = useState(null); // { id }: a new object per archive restarts the timer
   const scheme = useColorScheme(); // live: re-renders when the OS appearance changes
@@ -50,7 +50,7 @@ function NotesApp() {
   const saveNote = async (draft, keepOpen) => {
     if (!draft.title.trim() && !draft.body.trim() && !draft.items.some(item => item.text.trim())) { notify('Add a thought', 'Write a title or a note before saving.'); return false; }
     const base = editor.note;
-    setLastTag(draft.tag);
+    setLastTag(draft.tagId);
     if (!keepOpen) closeEditor();
     await notesStore.save(draft, base);
   };
@@ -74,11 +74,11 @@ function NotesApp() {
         </View>
       </View>}
       <Home settings={<Settings activeCount={active.length} notifications={notifications} setNotifications={setNotifications} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
-        tab={tab} notes={notes} active={active} archivedCount={archivedCount} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} sort={sort} setSort={setSort}
+        tab={tab} notes={notes} tags={tags} active={active} archivedCount={archivedCount} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} sort={sort} setSort={setSort}
         pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} showArchived={showArchived} setShowArchived={setShowArchived} quick={quick} setQuick={setQuick} quickAdd={quickAdd}
         undo={undo} onUndo={() => { restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
-      <Editor visible={editor.open} note={editor.note} newTitle={editor.title} notes={notes} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
+      <Editor visible={editor.open} note={editor.note} newTitle={editor.title} notes={notes} tags={tags} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
     </View>
   </SafeAreaView></ThemeContext.Provider>;
 }
