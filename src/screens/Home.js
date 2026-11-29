@@ -16,7 +16,7 @@ import { EmptyState } from '../components/EmptyState';
 // Today, Notes and Reminders list view, plus the FAB and undo toast. On the Settings tab it shows `settings` instead of the list,
 // so the FAB and toast keep their place. List state lives in App so it survives a trip to Settings.
 function Home({ settings, tab, notes, active, archivedCount, query, setQuery, filter, setFilter, sort, setSort, pinnedFirst, setPinnedFirst, showArchived, setShowArchived, quick, setQuick, quickAdd, undo, onUndo, openNew, openNote, togglePin, toggleItem, markDone }) {
-  const { colors: C, styles } = useTheme();
+  const { colors: C, styles, scheme } = useTheme();
   const reminders = active.filter(note => note.reminder !== 'No reminder');
   const filteredNotes = useMemo(() => {
     const source = showArchived ? notes.filter(note => note.archived) : active;
@@ -41,7 +41,7 @@ function Home({ settings, tab, notes, active, archivedCount, query, setQuery, fi
   return <>
       {tab === 'Settings' ? settings : <>
         <Header tab={tab} activeCount={active.length} />
-        {tab === 'Today' && <TextInput value={quick} onChangeText={setQuick} onSubmitEditing={() => quickAdd(quick)} blurOnSubmit={false} returnKeyType="done" placeholder="Quick add a note..." placeholderTextColor={C.muted} style={styles.quickAdd} testID="quick-add" />}
+        {tab === 'Today' && <TextInput value={quick} onChangeText={setQuick} onSubmitEditing={() => quickAdd(quick)} blurOnSubmit={false} returnKeyType="done" placeholder="Quick add a note..." placeholderTextColor={C.muted} keyboardAppearance={scheme} style={styles.quickAdd} testID="quick-add" />}
         {tab === 'Today' && <TodayHero nextReminder={nextReminder} onNew={openNew} />}
         {tab === 'Today' && <View style={styles.stats}><Stat icon="document-text-outline" value={active.length} label="active notes" /><Stat icon="alarm-outline" value={reminders.length} label="reminders" /><Stat icon="star-outline" value={active.filter(n => n.pinned).length} label="starred" /></View>}
         <View style={styles.sectionRow}><View><Text style={styles.sectionTitle}>{showArchived ? 'Archive' : tab === 'Reminders' ? 'On your radar' : tab === 'Notes' ? 'Your library' : 'Recent thoughts'}</Text><Text style={styles.sectionCaption}>{showArchived ? 'Notes you put aside' : `${filteredNotes.length} ${filteredNotes.length === 1 ? 'note' : 'notes'} to explore`}</Text></View>{tab === 'Notes' && <Pressable accessibilityRole="button" accessibilityLabel={showArchived ? 'View active notes' : `View archived notes, ${archivedCount} archived`} testID="archive-toggle" onPress={() => setShowArchived(v => !v)}><Text style={styles.actionText}>{showArchived ? 'View active' : `Archive · ${archivedCount}`}</Text></Pressable>}</View>
