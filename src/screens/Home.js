@@ -18,6 +18,8 @@ import { EmptyState } from '../components/EmptyState';
 function Home({ settings, tab, notes, tags, active, archivedCount, query, setQuery, filter, setFilter, sort, setSort, pinnedFirst, setPinnedFirst, showArchived, setShowArchived, quick, setQuick, quickAdd, undo, onUndo, openNew, openNote, togglePin, toggleItem, markDone }) {
   const { colors: C, styles, scheme } = useTheme();
   const tagOf = note => tags.find(tag => tag.id === note.tagId);
+  // An id missing from the list (only when '@morrow/tags' is unreadable) has no label: don't claim 'No tag'.
+  const tagLabel = note => tagOf(note)?.name ?? (note.tagId == null ? 'No tag' : '');
   const reminders = active.filter(note => note.reminder !== 'No reminder');
   const filteredNotes = useMemo(() => {
     const source = showArchived ? notes.filter(note => note.archived) : active;
@@ -37,13 +39,13 @@ function Home({ settings, tab, notes, tags, active, archivedCount, query, setQue
   const bucket = note => { const due = dueAt(note); if (due < now) return 'Overdue'; const days = Math.round((new Date(due).setHours(0, 0, 0, 0) - startOfToday) / 864e5); return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 7 ? 'This week' : 'Later'; };
   const dueSorted = filteredNotes.filter(note => note.reminder !== 'No reminder').sort(byDue);
   const sections = ['Overdue', 'Today', 'Tomorrow', 'This week', 'Later'].map(title => ({ title, data: dueSorted.filter(note => bucket(note) === title) })).filter(section => section.data.length);
-  const listProps = { keyExtractor: item => item.id, contentContainerStyle: styles.list, showsVerticalScrollIndicator: false, ListEmptyComponent: <EmptyState archived={showArchived} reminders={tab === 'Reminders'} query={query} onClear={() => setQuery('')} onCreate={openNew} />, renderItem: ({ item }) => <NoteCard item={item} tag={tagOf(item)} query={query} onOpen={() => openNote(item)} onPin={() => togglePin(item.id)} onToggleItem={itemId => toggleItem(item.id, itemId)} onDone={tab === 'Reminders' ? () => markDone(item) : undefined} /> };
+  const listProps = { keyExtractor: item => item.id, contentContainerStyle: styles.list, showsVerticalScrollIndicator: false, ListEmptyComponent: <EmptyState archived={showArchived} reminders={tab === 'Reminders'} query={query} onClear={() => setQuery('')} onCreate={openNew} />, renderItem: ({ item }) => <NoteCard item={item} tag={tagOf(item)} tagLabel={tagLabel(item)} query={query} onOpen={() => openNote(item)} onPin={() => togglePin(item.id)} onToggleItem={itemId => toggleItem(item.id, itemId)} onDone={tab === 'Reminders' ? () => markDone(item) : undefined} /> };
 
   return <>
       {tab === 'Settings' ? settings : <>
         <Header tab={tab} activeCount={active.length} />
         {tab === 'Today' && <TextInput value={quick} onChangeText={setQuick} onSubmitEditing={() => quickAdd(quick)} blurOnSubmit={false} returnKeyType="done" placeholder="Quick add a note..." placeholderTextColor={C.muted} keyboardAppearance={scheme} style={styles.quickAdd} testID="quick-add" />}
-        {tab === 'Today' && <TodayHero nextReminder={nextReminder} tagName={nextReminder && (tagOf(nextReminder)?.name ?? 'No tag')} onNew={openNew} />}
+        {tab === 'Today' && <TodayHero nextReminder={nextReminder} tagName={nextReminder && tagLabel(nextReminder)} onNew={openNew} />}
         {tab === 'Today' && <View style={styles.stats}><Stat icon="document-text-outline" value={active.length} label="active notes" /><Stat icon="alarm-outline" value={reminders.length} label="reminders" /><Stat icon="star-outline" value={active.filter(n => n.pinned).length} label="starred" /></View>}
         <View style={styles.sectionRow}><View><Text style={styles.sectionTitle}>{showArchived ? 'Archive' : tab === 'Reminders' ? 'On your radar' : tab === 'Notes' ? 'Your library' : 'Recent thoughts'}</Text><Text style={styles.sectionCaption}>{showArchived ? 'Notes you put aside' : `${filteredNotes.length} ${filteredNotes.length === 1 ? 'note' : 'notes'} to explore`}</Text></View>{tab === 'Notes' && <Pressable accessibilityRole="button" accessibilityLabel={showArchived ? 'View active notes' : `View archived notes, ${archivedCount} archived`} testID="archive-toggle" onPress={() => setShowArchived(v => !v)}><Text style={styles.actionText}>{showArchived ? 'View active' : `Archive · ${archivedCount}`}</Text></Pressable>}</View>
         <Search value={query} onChange={setQuery} onClear={() => setQuery('')} />
