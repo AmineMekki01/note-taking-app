@@ -25,7 +25,7 @@ function Home({ settings, tab, notes, tags, active, archivedCount, query, setQue
     const source = showArchived ? notes.filter(note => note.archived) : active;
     const sorted = source.filter(note => {
       const text = `${note.title} ${note.body} ${toPlainText(note.body)} ${tagOf(note)?.name ?? ''} ${(note.items ?? []).map(item => item.text).join(' ')}`.toLowerCase();
-      return text.includes(query.toLowerCase()) && (filter === 'All' || note.tagId === filter);
+      return text.includes(query.toLowerCase()) && (filter === 'All' || (filter === 'Untagged' ? note.tagId == null : note.tagId === filter));
     }).sort(SORTS[sort]);
     return pinnedFirst ? [...sorted.filter(n => n.pinned), ...sorted.filter(n => !n.pinned)] : sorted;
   }, [notes, tags, query, filter, sort, pinnedFirst, showArchived]);
@@ -49,7 +49,7 @@ function Home({ settings, tab, notes, tags, active, archivedCount, query, setQue
         {tab === 'Today' && <View style={styles.stats}><Stat icon="document-text-outline" value={active.length} label="active notes" /><Stat icon="alarm-outline" value={reminders.length} label="reminders" /><Stat icon="star-outline" value={active.filter(n => n.pinned).length} label="starred" /></View>}
         <View style={styles.sectionRow}><View><Text style={styles.sectionTitle}>{showArchived ? 'Archive' : tab === 'Reminders' ? 'On your radar' : tab === 'Notes' ? 'Your library' : 'Recent thoughts'}</Text><Text style={styles.sectionCaption}>{showArchived ? 'Notes you put aside' : `${filteredNotes.length} ${filteredNotes.length === 1 ? 'note' : 'notes'} to explore`}</Text></View>{tab === 'Notes' && <Pressable accessibilityRole="button" accessibilityLabel={showArchived ? 'View active notes' : `View archived notes, ${archivedCount} archived`} testID="archive-toggle" onPress={() => setShowArchived(v => !v)}><Text style={styles.actionText}>{showArchived ? 'View active' : `Archive · ${archivedCount}`}</Text></Pressable>}</View>
         <Search value={query} onChange={setQuery} onClear={() => setQuery('')} />
-        {tab === 'Notes' && !showArchived && <Filters filter={filter} setFilter={setFilter} sort={sort} setSort={setSort} pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} pinnedCount={active.filter(n => n.pinned).length} tags={tags} counts={Object.fromEntries([['All', active.length], ...tags.map(tag => [tag.id, active.filter(note => note.tagId === tag.id).length])])} />}
+        {tab === 'Notes' && !showArchived && <Filters filter={filter} setFilter={setFilter} sort={sort} setSort={setSort} pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} pinnedCount={active.filter(n => n.pinned).length} tags={tags} counts={Object.fromEntries([['All', active.length], ...tags.map(tag => [tag.id, active.filter(note => note.tagId === tag.id).length]), ['Untagged', active.filter(note => note.tagId == null).length]])} />}
         {tab === 'Reminders' && !showArchived
           ? <SectionList {...listProps} sections={sections} stickySectionHeadersEnabled={false} renderSectionHeader={({ section }) => <Text accessibilityRole="header" role="heading" aria-level={3} accessibilityLabel={`${section.title}, ${section.data.length} ${section.data.length === 1 ? 'reminder' : 'reminders'}`} style={[styles.settingsLabel, { marginTop: section === sections[0] ? 0 : 14 }, section.title === 'Overdue' && { color: C.red }]}>{`${section.title.toUpperCase()} · ${section.data.length}`}</Text>} />
           : <FlatList {...listProps} data={filteredNotes} />}
