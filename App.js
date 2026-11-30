@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { themeFor, ThemeContext } from './src/theme';
 import { notify, confirm } from './src/lib/platform';
+import { onReminderTap } from './src/lib/reminders';
 import { useNotes } from './src/hooks/useNotes';
 import { usePrefs } from './src/hooks/usePrefs';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
@@ -20,7 +21,7 @@ function NotesApp() {
   const prefs = usePrefs();
   const { notifications, setNotifications, theme, setTheme, sort, setSort } = prefs;
   const notesStore = useNotes(prefs);
-  const { notes, tags, storageCorrupt, togglePin, toggleItem, markDone } = notesStore;
+  const { notes, tags, hydrated, storageCorrupt, permission, togglePin, toggleItem, markDone } = notesStore;
   const [tab, setTab] = useState('Today');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
@@ -30,6 +31,8 @@ function NotesApp() {
   const [lastTag, setLastTag] = useState('personal'); // a tag id
   const [quick, setQuick] = useState('');
   const [undo, setUndo] = useState(null); // { id }: a new object per archive restarts the timer
+  const [tapped, setTapped] = useState(null); // { id }: the note of a tapped notification, until notes hydrate
+  const [openRequest, setOpenRequest] = useState(null); // { note }: open it from the editor, which asks about unsaved changes first
   const scheme = useColorScheme(); // live: re-renders when the OS appearance changes
   const current = themeFor(theme, scheme);
   const { colors: C, styles } = current;
@@ -40,9 +43,18 @@ function NotesApp() {
     return () => clearTimeout(timer);
   }, [undo]);
   useEffect(() => setUndo(null), [tab]);
+  useEffect(() => onReminderTap(id => setTapped({ id })), []);
+  useEffect(() => {
+    if (!tapped || !hydrated) return;
+    setTapped(null);
+    const note = notes.find(n => n.id === tapped.id);
+    if (!note) return; // deleted: the app just opens where it was
+    if (editor.open) setOpenRequest({ note }); else openNote(note);
+  }, [tapped, hydrated]);
 
   const active = notes.filter(note => !note.archived);
   const archivedCount = notes.length - active.length;
+  const blocked = notifications && permission === 'denied'; // null on web, so never there
 
   const openNew = () => setEditor({ open: true, note: null });
   const openNote = note => setEditor({ open: true, note });
@@ -54,6 +66,8 @@ function NotesApp() {
     if (!keepOpen) closeEditor();
     await notesStore.save(draft, base);
   };
+  // Turning it on is a deliberate notifications action, so ask if permission is still undetermined.
+  const toggleNotifications = on => { setNotifications(on); if (on) notesStore.askPermission(); };
   const quickAdd = text => { if (notesStore.quickAdd(text, lastTag)) setQuick(''); };
   const duplicate = note => { notesStore.duplicate(note); closeEditor(); };
   const archive = id => { notesStore.archive(id); setUndo({ id }); closeEditor(); };
@@ -73,12 +87,12 @@ function NotesApp() {
           <Pressable accessibilityRole="button" accessibilityLabel="Reset saved data" testID="storage-reset" style={styles.bannerBtn} onPress={resetCorrupt}><Ionicons name="refresh-outline" size={16} color={C.red} /><Text style={styles.bannerBtnText}>Reset</Text></Pressable>
         </View>
       </View>}
-      <Home settings={<Settings activeCount={active.length} notifications={notifications} setNotifications={setNotifications} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
+      <Home settings={<Settings activeCount={active.length} notifications={notifications} setNotifications={toggleNotifications} blocked={blocked} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
         tab={tab} notes={notes} tags={tags} active={active} archivedCount={archivedCount} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} sort={sort} setSort={setSort}
         pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} showArchived={showArchived} setShowArchived={setShowArchived} quick={quick} setQuick={setQuick} quickAdd={quickAdd}
         undo={undo} onUndo={() => { restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
-      <Editor visible={editor.open} note={editor.note} newTitle={editor.title} notes={notes} tags={tags} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
+      <Editor visible={editor.open} note={editor.note} openRequest={openRequest} blocked={blocked} newTitle={editor.title} notes={notes} tags={tags} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
     </View>
   </SafeAreaView></ThemeContext.Provider>;
 }

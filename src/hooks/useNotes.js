@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import * as Notifications from 'expo-notifications';
+import { AppState } from 'react-native';
 import { BUILT_IN_TAGS, STARTER, timestampNow, newId, buildNote } from '../lib/notes';
-import { cancelReminder, scheduleReminder } from '../lib/reminders';
+import { cancelReminder, cancelAllReminders, scheduleReminder, permissionStatus, requestPermission } from '../lib/reminders';
 import { loadAll, saveNotes, savePrefs } from '../storage/storage';
 
 // Notes state and persistence. Takes usePrefs() so one load fills both and one corrupt flag stops both saves.
@@ -10,7 +10,9 @@ export function useNotes(prefs) {
   const [tags, setTags] = useState(BUILT_IN_TAGS);
   const [hydrated, setHydrated] = useState(false);
   const [storageCorrupt, setStorageCorrupt] = useState(false);
+  const [permission, setPermission] = useState(null); // see permissionStatus()
   const { notifications, theme, sort } = prefs;
+  const allowed = notifications && permission === 'granted';
 
   useEffect(() => {
     let mounted = true;
@@ -25,17 +27,42 @@ export function useNotes(prefs) {
     return () => { mounted = false; };
   }, []);
 
+  // Checked at launch (never asked there) and on each return to the foreground, where the phone's settings may have changed it.
+  useEffect(() => {
+    const check = () => permissionStatus().then(setPermission);
+    check();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') check(); });
+    return () => sub.remove();
+  }, []);
+  // Toggle off cancels every notification; becoming allowed (toggle on, permission granted, launch) schedules every future reminder again.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!notifications) { cancelAllReminders(); return; }
+    if (permission !== 'granted') return;
+    const due = notes.filter(n => !n.archived && n.remindAt > Date.now());
+    Promise.all(due.map(n => scheduleReminder(n, true).then(id => [n.id, id]))).then(pairs => {
+      const ids = new Map(pairs);
+      if (ids.size) setNotes(current => current.map(n => ids.has(n.id) ? { ...n, notificationId: ids.get(n.id) } : n));
+    });
+  }, [hydrated, notifications, permission]);
+
   useEffect(() => { if (hydrated && !storageCorrupt) saveNotes(notes, tags); }, [notes, tags, hydrated, storageCorrupt]);
   useEffect(() => { if (hydrated && !storageCorrupt) savePrefs({ notifications, theme, sort }); }, [notifications, theme, sort, hydrated, storageCorrupt]);
 
   // Callers validate the draft and close the editor; base is the note being edited, or null for a new one.
   const save = async (draft, base) => {
     const note = buildNote(draft, base);
-    const notificationId = await scheduleReminder({ ...note, notificationId: base?.notificationId }, notifications);
+    // The first Save of a future reminder is where permission is asked.
+    const status = notifications && note.remindAt > Date.now() ? await requestPermission() : permission;
+    // base brings archived, locked and the old notificationId.
+    const notificationId = await scheduleReminder({ ...base, ...note }, notifications && status === 'granted');
     setNotes(current => base
       ? current.map(n => n.id === note.id ? { ...n, ...note, notificationId, updatedAtMs: timestampNow(n.updatedAtMs) } : n)
       : [{ ...note, notificationId }, ...current]);
+    // After setNotes, in the same batch: a new grant reschedules from notes that already hold this id.
+    setPermission(status);
   };
+  const askPermission = () => requestPermission().then(setPermission);
   // Returns false when there is nothing to add.
   const quickAdd = (text, tagId) => {
     const title = text.trim();
@@ -49,12 +76,16 @@ export function useNotes(prefs) {
   const markDone = note => { cancelReminder(note.notificationId); setNotes(current => current.map(n => n.id === note.id ? { ...n, reminder: 'No reminder', remindAt: null, notificationId: undefined } : n)); };
   const duplicate = note => { const copy = { ...note, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; setNotes(current => [copy, ...current]); };
   const archive = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.map(note => note.id === id ? { ...note, archived: true, notificationId: undefined, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); };
-  // Restoring (including Undo) does not reschedule the reminder notification that archive() cancelled.
-  const restore = id => setNotes(current => current.map(note => note.id === id ? { ...note, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) } : note));
+  // Restoring (including Undo) reschedules the notification archive() cancelled, if it is still in the future.
+  const restore = id => {
+    const note = notes.find(n => n.id === id);
+    setNotes(current => current.map(note => note.id === id ? { ...note, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) } : note));
+    if (note) scheduleReminder({ ...note, archived: false }, allowed).then(notificationId => { if (notificationId) setNotes(current => current.map(n => n.id === id ? { ...n, notificationId } : n)); });
+  };
   const remove = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.filter(note => note.id !== id)); };
-  const reset = () => { Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
+  const reset = () => { cancelAllReminders(); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
   // Also resets prefs and resumes saving; the batched state update writes starter notes and default prefs together.
   const resetCorrupt = () => { reset(); prefs.resetPrefs(); setStorageCorrupt(false); };
 
-  return { notes, tags, storageCorrupt, save, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, remove, reset, resetCorrupt };
+  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, remove, reset, resetCorrupt };
 }
