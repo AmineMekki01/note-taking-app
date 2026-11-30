@@ -11,10 +11,17 @@ const SORTS = {
   'Pinned': (a, b) => Number(b.pinned) - Number(a.pinned) || newestFirst(a, b),
 };
 const SORT_NAMES = Object.keys(SORTS);
+// color is a palette key, so a tag follows the theme like the old dot colours did.
+const BUILT_IN_TAGS = [
+  { id: 'personal', name: 'Personal', color: 'softGreen' },
+  { id: 'work', name: 'Work', color: 'tagWork' },
+  { id: 'ideas', name: 'Ideas', color: 'tagIdeas' },
+  { id: 'learning', name: 'Learning', color: 'tagLearning' },
+];
 const STARTER = [
-  { id: '1', title: 'Ideas for the weekend', body: 'Try the new farmers market, then take the long way home through the park.', tag: 'Personal', updatedAtMs: Date.now(), pinned: true, archived: false, reminder: 'Later today' },
-  { id: '2', title: 'Project Atlas kickoff', body: 'Keep the first milestone small. We need a shared definition of done before Friday.', tag: 'Work', updatedAtMs: Date.now() - 86400000, pinned: false, archived: false, reminder: 'Tomorrow morning' },
-  { id: '3', title: 'Books I want to remember', body: 'Four Thousand Weeks — Oliver Burkeman. The Art of Stillness — Pico Iyer.', tag: 'Learning', updatedAtMs: Date.now() - 172800000, pinned: false, archived: false, reminder: 'No reminder' },
+  { id: '1', title: 'Ideas for the weekend', body: 'Try the new farmers market, then take the long way home through the park.', tagId: 'personal', updatedAtMs: Date.now(), pinned: true, archived: false, reminder: 'Later today' },
+  { id: '2', title: 'Project Atlas kickoff', body: 'Keep the first milestone small. We need a shared definition of done before Friday.', tagId: 'work', updatedAtMs: Date.now() - 86400000, pinned: false, archived: false, reminder: 'Tomorrow morning' },
+  { id: '3', title: 'Books I want to remember', body: 'Four Thousand Weeks — Oliver Burkeman. The Art of Stillness — Pico Iyer.', tagId: 'learning', updatedAtMs: Date.now() - 172800000, pinned: false, archived: false, reminder: 'No reminder' },
 ];
 
 const formatWhen = ms => {
@@ -55,4 +62,4 @@ const noteText = ({ title, body, items }) => [title.trim(), body.trim(), items.f
 // Single place that builds a note from a draft: used by the editor save and Today quick add.
 const buildNote = (draft, base) => { const items = (draft.items ?? []).filter(item => item.text.trim()); return { ...(base ? {} : { pinned: false, archived: false }), ...draft, items, id: base?.id ?? newId(), title: deriveTitle(draft.title, draft.body, items), body: draft.body.trim(), updatedAtMs: timestampNow(base?.updatedAtMs) }; };
 
-export { SORTS, SORT_NAMES, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, suggestTitle, deriveTitle, noteText, buildNote };
+export { SORTS, SORT_NAMES, BUILT_IN_TAGS, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, suggestTitle, deriveTitle, noteText, buildNote };
