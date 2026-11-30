@@ -5,6 +5,7 @@ const { CURRENT_VERSION, migrate } = require('../../src/storage/migrate');
 
 const NOTES = '@morrow/notes-v2';
 const SCHEMA = '@morrow/schema';
+const TAGS = '@morrow/tags';
 const T = { timeout: 60_000 };
 const DIR = path.join(__dirname, 'fixtures');
 const FIXTURES = fs.readdirSync(DIR).filter(f => f.endsWith('.json'));
@@ -30,8 +31,14 @@ for (const file of FIXTURES) {
     const stored = JSON.parse(await get(page, NOTES));
     expect(Array.isArray(stored)).toBe(true);
     expect(stored).toHaveLength(fixture.notes.length);
-    // toMatchObject: every stored field, unknown ones included, is still there.
-    fixture.notes.forEach(note => expect(stored.find(n => n.id === note.id)).toMatchObject(note));
+    // toMatchObject: every stored field, unknown ones included, is still there; tag (a name) became tagId.
+    const tags = JSON.parse(await get(page, TAGS));
+    fixture.notes.forEach(({ tag, ...note }) => {
+      const saved = stored.find(n => n.id === note.id);
+      expect(saved).toMatchObject(note);
+      expect(saved).not.toHaveProperty('tag');
+      expect(tags.find(t => t.id === saved.tagId)?.name).toBe(tag);
+    });
     stored.forEach(n => { expect(Array.isArray(n.items)).toBe(true); expect(Number.isFinite(n.updatedAtMs)).toBe(true); });
 
     await page.reload();
@@ -76,21 +83,22 @@ test.describe('migrate()', () => {
   const cases = [
     ['v1: adds items and keeps unknown fields', 1,
       [{ id: 'a', title: 'A', updatedAtMs: 10, color: 'red', meta: { k: 1 } }],
-      [{ id: 'a', title: 'A', updatedAtMs: 10, color: 'red', meta: { k: 1 }, items: [] }]],
+      [{ id: 'a', title: 'A', updatedAtMs: 10, color: 'red', meta: { k: 1 }, items: [], tagId: null }]],
     ['v1: fills a missing updatedAtMs from now, newest first', 1,
       [{ id: 'a', updatedAt: 'Today' }, { id: 'b', updatedAtMs: 'x' }],
-      [{ id: 'a', updatedAt: 'Today', items: [], updatedAtMs: 5000 }, { id: 'b', items: [], updatedAtMs: 4999 }]],
+      [{ id: 'a', updatedAt: 'Today', items: [], updatedAtMs: 5000, tagId: null }, { id: 'b', items: [], updatedAtMs: 4999, tagId: null }]],
     ['v1: cleans items (drops non-text, fills id and done)', 1,
       [{ id: 'a', updatedAtMs: 1, items: [done, { text: 'Eggs' }, { id: 'bad' }, null] }],
-      [{ id: 'a', updatedAtMs: 1, items: [done, { id: expect.any(String), text: 'Eggs', done: false }] }]],
+      [{ id: 'a', updatedAtMs: 1, items: [done, { id: expect.any(String), text: 'Eggs', done: false }], tagId: null }]],
     ['v1: data already in v1 shape is unchanged', 1,
-      [{ id: 'a', updatedAtMs: 1, items: [done] }],
-      [{ id: 'a', updatedAtMs: 1, items: [done] }]],
+      [{ id: 'a', updatedAtMs: 1, items: [done], tagId: 'work' }],
+      [{ id: 'a', updatedAtMs: 1, items: [done], tagId: 'work' }]],
     ['v1: missing notes stay null', 1, null, null],
   ];
   for (const [name, version, notes, expected] of cases) {
     test(name, () => {
-      expect(migrate({ notes, prefs, version })).toEqual({ notes: expected, prefs, version: CURRENT_VERSION });
+      const { tags, ...rest } = migrate({ notes, prefs, version });
+      expect(rest).toEqual({ notes: expected, prefs, version: CURRENT_VERSION });
     });
   }
 
@@ -103,5 +111,25 @@ test.describe('migrate()', () => {
   });
   test('v2: missing prefs stay null', () => {
     expect(migrate({ notes: [], prefs: null, version: 1 }).prefs).toBeNull();
+  });
+
+  const BUILT_INS = [
+    { id: 'personal', name: 'Personal', color: 'softGreen' }, { id: 'work', name: 'Work', color: 'tagWork' },
+    { id: 'ideas', name: 'Ideas', color: 'tagIdeas' }, { id: 'learning', name: 'Learning', color: 'tagLearning' },
+  ];
+  test('v3: tag names become built-in ids, an unknown name gets one new tag, no name means no tag', () => {
+    const notes = [{ id: 'a', tag: 'Work' }, { id: 'b', tag: 'Garden' }, { id: 'c', tag: 'Garden' }, { id: 'd' }];
+    const { notes: out, tags } = migrate({ notes, prefs, version: 2 });
+    expect(tags).toEqual([...BUILT_INS, { id: expect.any(String), name: 'Garden', color: 'softGreen' }]);
+    const garden = tags[4].id;
+    expect(out).toEqual([{ id: 'a', tagId: 'work' }, { id: 'b', tagId: garden }, { id: 'c', tagId: garden }, { id: 'd', tagId: null }]);
+  });
+  test('v3: stored tags and notes already on tagId are unchanged', () => {
+    const tags = [...BUILT_INS, { id: 'g1', name: 'Garden', color: 'softGreen' }];
+    const notes = [{ id: 'a', tagId: 'g1' }, { id: 'b', tagId: null }];
+    expect(migrate({ notes, prefs, tags, version: 3 })).toEqual({ notes, prefs, tags, version: CURRENT_VERSION });
+  });
+  test('v3: missing notes stay null and get the built-in tags', () => {
+    expect(migrate({ notes: null, prefs, version: 1 })).toEqual({ notes: null, prefs, tags: BUILT_INS, version: CURRENT_VERSION });
   });
 });
