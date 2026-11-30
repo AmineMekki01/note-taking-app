@@ -53,6 +53,11 @@ function NotesApp() {
   }, [tapped, hydrated]);
 
   const active = notes.filter(note => !note.archived);
+  // A deleted tag can't stay the filter or the quick-add tag; an emptied Untagged goes back to All too.
+  useEffect(() => {
+    if (lastTag != null && !tags.some(t => t.id === lastTag)) setLastTag(null);
+    if (filter !== 'All' && !(filter === 'Untagged' ? active.some(n => n.tagId == null) : tags.some(t => t.id === filter))) setFilter('All');
+  }, [tags, notes]);
   const archivedCount = notes.length - active.length;
   const blocked = notifications && permission === 'denied'; // null on web, so never there
 
@@ -87,12 +92,12 @@ function NotesApp() {
           <Pressable accessibilityRole="button" accessibilityLabel="Reset saved data" testID="storage-reset" style={styles.bannerBtn} onPress={resetCorrupt}><Ionicons name="refresh-outline" size={16} color={C.red} /><Text style={styles.bannerBtnText}>Reset</Text></Pressable>
         </View>
       </View>}
-      <Home settings={<Settings activeCount={active.length} notifications={notifications} setNotifications={toggleNotifications} blocked={blocked} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
+      <Home settings={<Settings activeCount={active.length} notes={notes} tags={tags} onAddTag={notesStore.addTag} onUpdateTag={notesStore.updateTag} onDeleteTag={notesStore.deleteTag} notifications={notifications} setNotifications={toggleNotifications} blocked={blocked} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
         tab={tab} notes={notes} tags={tags} active={active} archivedCount={archivedCount} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} sort={sort} setSort={setSort}
         pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} showArchived={showArchived} setShowArchived={setShowArchived} quick={quick} setQuick={setQuick} quickAdd={quickAdd}
         undo={undo} onUndo={() => { restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
-      <Editor visible={editor.open} note={editor.note} openRequest={openRequest} blocked={blocked} newTitle={editor.title} notes={notes} tags={tags} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
+      <Editor visible={editor.open} note={editor.note} openRequest={openRequest} blocked={blocked} newTitle={editor.title} notes={notes} tags={tags} onAddTag={notesStore.addTag} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
     </View>
   </SafeAreaView></ThemeContext.Provider>;
 }
