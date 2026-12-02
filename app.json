@@ -7,6 +7,9 @@
     "userInterfaceStyle": "automatic",
     "splash": { "backgroundColor": "#F7F8F5" },
     "ios": { "supportsTablet": true, "bundleIdentifier": "com.morrow.notes" },
-    "android": { "adaptiveIcon": { "backgroundColor": "#276044" }, "package": "com.morrow.notes" }
+    "android": { "adaptiveIcon": { "backgroundColor": "#276044" }, "package": "com.morrow.notes" },
+    "plugins": [
+      ["expo-image-picker", { "cameraPermission": "Morrow uses the camera to add photos to your notes.", "photosPermission": "Morrow uses your photo library to add photos to your notes." }]
+    ]
   }
 }

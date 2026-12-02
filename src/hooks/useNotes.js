@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { BUILT_IN_TAGS, STARTER, timestampNow, newId, buildNote, isExpired } from '../lib/notes';
 import { cancelReminder, cancelAllReminders, scheduleReminder, permissionStatus, requestPermission } from '../lib/reminders';
-import { loadAll, saveNotes, savePrefs } from '../storage/storage';
+import { loadAll, saveNotes, savePrefs, writeNotes } from '../storage/storage';
+import { deletePhotos, copyPhotos } from '../lib/photos';
 import { nextColour } from '../lib/tags';
 
-// TODO(F6): delete the photo files of purged notes here.
-const onPurge = notes => {};
+// Notes that are gone for good take their photo files with them.
+const onPurge = notes => deletePhotos(notes.flatMap(n => n.photos ?? []));
 
 // Notes state and persistence. Takes usePrefs() so one load fills both and one corrupt flag stops both saves.
 export function useNotes(prefs) {
@@ -57,6 +58,8 @@ export function useNotes(prefs) {
   // Callers validate the draft and close the editor; base is the note being edited, or null for a new one.
   const save = async (draft, base) => {
     const note = buildNote(draft, base);
+    // Photos removed in the editor lose their files only now; Discard keeps them.
+    deletePhotos((base?.photos ?? []).filter(p => !note.photos.some(q => q.id === p.id)));
     // The first Save of a future reminder is where permission is asked.
     const status = notifications && note.remindAt > Date.now() ? await requestPermission() : permission;
     // base brings archived, locked and the old notificationId.
@@ -66,6 +69,13 @@ export function useNotes(prefs) {
       : [{ ...note, notificationId }, ...current]);
     // After setNotes, in the same batch: a new grant reschedules from notes that already hold this id.
     setPermission(status);
+  };
+  // Web: write the list with this draft saved before the editor closes, so a full localStorage (data URI photos) keeps the draft open.
+  // The save effect writes the final list right after. Native storage has no such cap here.
+  const fits = async (draft, base) => {
+    if (Platform.OS !== 'web' || !hydrated || storageCorrupt) return true;
+    const note = buildNote(draft, base);
+    try { await writeNotes(base ? notes.map(n => n.id === note.id ? { ...n, ...note } : n) : [note, ...notes], tags); return true; } catch (_) { return false; }
   };
   const askPermission = () => requestPermission().then(setPermission);
   // Returns false when there is nothing to add.
@@ -79,7 +89,7 @@ export function useNotes(prefs) {
   // Like togglePin, leaves updatedAtMs alone so the list does not reorder under the finger.
   const toggleItem = (noteId, itemId) => setNotes(current => current.map(note => note.id === noteId ? { ...note, items: note.items.map(item => item.id === itemId ? { ...item, done: !item.done } : item) } : note));
   const markDone = note => { cancelReminder(note.notificationId); setNotes(current => current.map(n => n.id === note.id ? { ...n, reminder: 'No reminder', remindAt: null, notificationId: undefined } : n)); };
-  const duplicate = note => { const copy = { ...note, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; setNotes(current => [copy, ...current]); };
+  const duplicate = async note => { const photos = await copyPhotos(note.photos); const copy = { ...note, photos, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; setNotes(current => [copy, ...current]); };
   const archive = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.map(note => note.id === id ? { ...note, archived: true, notificationId: undefined, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); };
   // Restoring (including Undo) reschedules the notification archive() cancelled, if it is still in the future.
   const restore = id => {
@@ -101,9 +111,9 @@ export function useNotes(prefs) {
   const updateTag = (id, change) => setTags(current => current.map(t => t.id === id ? { ...t, ...change } : t));
   // Its notes (archived ones too) lose the tag but are kept.
   const deleteTag = id => { setTags(current => current.filter(t => t.id !== id)); setNotes(current => current.map(n => n.tagId === id ? { ...n, tagId: null } : n)); };
-  const reset = () => { cancelAllReminders(); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
+  const reset = () => { cancelAllReminders(); onPurge(notes); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
   // Also resets prefs and resumes saving; the batched state update writes starter notes and default prefs together.
   const resetCorrupt = () => { reset(); prefs.resetPrefs(); setStorageCorrupt(false); };
 
-  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, trash, untrash, purge, reset, resetCorrupt, addTag, updateTag, deleteTag };
+  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, fits, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, trash, untrash, purge, reset, resetCorrupt, addTag, updateTag, deleteTag };
 }

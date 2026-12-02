@@ -72,6 +72,7 @@ function NotesApp() {
   const saveNote = async (draft, keepOpen) => {
     if (!draft.title.trim() && !draft.body.trim() && !draft.items.some(item => item.text.trim())) { notify('Add a thought', 'Write a title or a note before saving.'); return false; }
     const base = editor.note;
+    if (!await notesStore.fits(draft, base)) return 'full'; // the editor keeps the draft and says so
     setLastTag(draft.tagId);
     if (!keepOpen) closeEditor();
     await notesStore.save(draft, base);
