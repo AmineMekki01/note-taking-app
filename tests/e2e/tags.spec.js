@@ -25,7 +25,7 @@ const notesTab = page => page.getByRole('tab', { name: 'Notes' }).click();
 test('v1 notes with Work, Ideas, Learning and an unknown Garden: 5 tags, every note keeps its tag after reload', async ({ page }) => {
   await seed(page, { [NOTES]: JSON.stringify(V1) });
   await open(page);
-  await expect.poll(() => get(page, SCHEMA)).toBe('3');
+  await expect.poll(() => get(page, SCHEMA)).toBe('4');
   const { notes, tags } = await stored(page);
   expect(tags.map(t => t.name)).toEqual(['Personal', 'Work', 'Ideas', 'Learning', 'Garden']);
   for (const n of V1) expect(tags.find(t => t.id === notes.find(s => s.id === n.id).tagId).name).toBe(n.tag);

@@ -72,6 +72,7 @@ function NotesApp() {
   const saveNote = async (draft, keepOpen) => {
     if (!draft.title.trim() && !draft.body.trim() && !draft.items.some(item => item.text.trim())) { notify('Add a thought', 'Write a title or a note before saving.'); return false; }
     const base = editor.note;
+    if (!await notesStore.fits(draft, base)) return 'full'; // the editor keeps the draft and says so
     setLastTag(draft.tagId);
     if (!keepOpen) closeEditor();
     await notesStore.save(draft, base);
@@ -79,7 +80,7 @@ function NotesApp() {
   // Turning it on is a deliberate notifications action, so ask if permission is still undetermined.
   const toggleNotifications = on => { setNotifications(on); if (on) notesStore.askPermission(); };
   const quickAdd = text => { if (notesStore.quickAdd(text, lastTag)) setQuick(''); };
-  const duplicate = note => { notesStore.duplicate(note); closeEditor(); };
+  const duplicate = async note => { if (!await notesStore.duplicate(note)) return 'full'; closeEditor(); };
   const archive = id => { notesStore.archive(id); setUndo({ id, kind: 'archive' }); closeEditor(); };
   const restore = id => { notesStore.restore(id); closeEditor(); };
   const remove = id => { notesStore.trash(id); setUndo({ id, kind: 'trash' }); closeEditor(); };

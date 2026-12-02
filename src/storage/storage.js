@@ -42,7 +42,9 @@ const loadAll = async () => {
 };
 
 // The schema version is written with the notes and tags it describes; saves only run when storage isn't corrupt.
-const saveNotes = (notes, tags) => AsyncStorage.multiSet([[NOTES_KEY, JSON.stringify(notes)], [TAGS_KEY, JSON.stringify(tags)], [SCHEMA_KEY, String(CURRENT_VERSION)]]).catch(() => {});
+// writeNotes rejects when storage is full; saveNotes ignores it.
+const writeNotes = (notes, tags) => AsyncStorage.multiSet([[NOTES_KEY, JSON.stringify(notes)], [TAGS_KEY, JSON.stringify(tags)], [SCHEMA_KEY, String(CURRENT_VERSION)]]);
+const saveNotes = (notes, tags) => writeNotes(notes, tags).catch(() => {});
 const savePrefs = ({ notifications, theme, sort }) => AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ notifications, theme, sort })).catch(() => {});
 
-export { NOTES_KEY, PREFS_KEY, SCHEMA_KEY, TAGS_KEY, loadAll, saveNotes, savePrefs };
+export { NOTES_KEY, PREFS_KEY, SCHEMA_KEY, TAGS_KEY, loadAll, saveNotes, writeNotes, savePrefs };
