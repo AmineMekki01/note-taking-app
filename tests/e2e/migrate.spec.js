@@ -83,16 +83,16 @@ test.describe('migrate()', () => {
   const cases = [
     ['v1: adds items and keeps unknown fields', 1,
       [{ id: 'a', title: 'A', updatedAtMs: 10, color: 'red', meta: { k: 1 } }],
-      [{ id: 'a', title: 'A', updatedAtMs: 10, color: 'red', meta: { k: 1 }, items: [], tagId: null }]],
+      [{ id: 'a', title: 'A', updatedAtMs: 10, color: 'red', meta: { k: 1 }, items: [], tagId: null, photos: [] }]],
     ['v1: fills a missing updatedAtMs from now, newest first', 1,
       [{ id: 'a', updatedAt: 'Today' }, { id: 'b', updatedAtMs: 'x' }],
-      [{ id: 'a', updatedAt: 'Today', items: [], updatedAtMs: 5000, tagId: null }, { id: 'b', items: [], updatedAtMs: 4999, tagId: null }]],
+      [{ id: 'a', updatedAt: 'Today', items: [], updatedAtMs: 5000, tagId: null, photos: [] }, { id: 'b', items: [], updatedAtMs: 4999, tagId: null, photos: [] }]],
     ['v1: cleans items (drops non-text, fills id and done)', 1,
       [{ id: 'a', updatedAtMs: 1, items: [done, { text: 'Eggs' }, { id: 'bad' }, null] }],
-      [{ id: 'a', updatedAtMs: 1, items: [done, { id: expect.any(String), text: 'Eggs', done: false }], tagId: null }]],
+      [{ id: 'a', updatedAtMs: 1, items: [done, { id: expect.any(String), text: 'Eggs', done: false }], tagId: null, photos: [] }]],
     ['v1: data already in v1 shape is unchanged', 1,
       [{ id: 'a', updatedAtMs: 1, items: [done], tagId: 'work' }],
-      [{ id: 'a', updatedAtMs: 1, items: [done], tagId: 'work' }]],
+      [{ id: 'a', updatedAtMs: 1, items: [done], tagId: 'work', photos: [] }]],
     ['v1: missing notes stay null', 1, null, null],
   ];
   for (const [name, version, notes, expected] of cases) {
@@ -122,12 +122,17 @@ test.describe('migrate()', () => {
     const { notes: out, tags } = migrate({ notes, prefs, version: 2 });
     expect(tags).toEqual([...BUILT_INS, { id: expect.any(String), name: 'Garden', color: 'softGreen' }]);
     const garden = tags[4].id;
-    expect(out).toEqual([{ id: 'a', tagId: 'work' }, { id: 'b', tagId: garden }, { id: 'c', tagId: garden }, { id: 'd', tagId: null }]);
+    expect(out).toEqual([{ id: 'a', tagId: 'work' }, { id: 'b', tagId: garden }, { id: 'c', tagId: garden }, { id: 'd', tagId: null }].map(n => ({ ...n, photos: [] })));
   });
   test('v3: stored tags and notes already on tagId are unchanged', () => {
     const tags = [...BUILT_INS, { id: 'g1', name: 'Garden', color: 'softGreen' }];
-    const notes = [{ id: 'a', tagId: 'g1' }, { id: 'b', tagId: null }];
+    const notes = [{ id: 'a', tagId: 'g1', photos: [] }, { id: 'b', tagId: null, photos: [] }];
     expect(migrate({ notes, prefs, tags, version: 3 })).toEqual({ notes, prefs, tags, version: CURRENT_VERSION });
+  });
+  test('v4: notes get photos [], valid photos stay, malformed entries drop', () => {
+    const photo = { id: 'p1', uri: 'file:///photos/p1.jpg', width: 4, height: 3 };
+    const notes = [{ id: 'a', tagId: null }, { id: 'b', tagId: null, photos: [photo, null, { id: 'p2' }, { uri: 'x' }] }, { id: 'c', tagId: null, photos: 'nope' }];
+    expect(migrate({ notes, prefs, tags: BUILT_INS, version: 3 }).notes).toEqual([{ id: 'a', tagId: null, photos: [] }, { id: 'b', tagId: null, photos: [photo] }, { id: 'c', tagId: null, photos: [] }]);
   });
   test('v3: missing notes stay null and get the built-in tags', () => {
     expect(migrate({ notes: null, prefs, version: 1 })).toEqual({ notes: null, prefs, tags: BUILT_INS, version: CURRENT_VERSION });
