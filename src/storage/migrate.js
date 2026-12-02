@@ -1,6 +1,6 @@
 import { BUILT_IN_TAGS, cleanItems, newId } from '../lib/notes';
 
-const CURRENT_VERSION = 3;
+const CURRENT_VERSION = 4;
 
 // STEPS[v] brings { notes, prefs, tags } to version v's shape. migrate() runs every step from the stored
 // version up, the stored version's own step included, so each step must be safe on data already in its shape
@@ -26,6 +26,8 @@ const STEPS = {
     };
     return { notes: notes && notes.map(note => { if ('tagId' in note) return note; const { tag, ...rest } = note; return { ...rest, tagId: idFor(tag) }; }), tags: list };
   },
+  // Notes get photos [{ id, uri, width, height }]; stored entries are untrusted, so keep only ones with a string id and uri.
+  4: ({ notes }) => ({ notes: notes && notes.map(note => ({ ...note, photos: (Array.isArray(note.photos) ? note.photos : []).filter(p => typeof p?.id === 'string' && typeof p.uri === 'string') })) }),
 };
 
 // version is the stored schema version, 1 to CURRENT_VERSION; loadAll rejects anything else.

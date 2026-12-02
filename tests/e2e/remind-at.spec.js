@@ -95,8 +95,8 @@ test('a legacy label-only note keeps its label until edited, then saves remindAt
   await expect(editor(page).getByText(/^Tomorrow, /)).toHaveText(at(9, 0));
   await editor(page).getByRole('button', { name: 'Close editor' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0); // opening alone is not an edit
-  const { tag, ...migrated } = legacy; // the v3 migration turns the tag name into tagId
-  expect(await stored(page)).toEqual([{ ...migrated, tagId: 'work' }]);
+  const { tag, ...migrated } = legacy; // the v3 migration turns the tag name into tagId, v4 adds photos
+  expect(await stored(page)).toEqual([{ ...migrated, tagId: 'work', photos: [] }]);
 
   await page.getByText('Dentist').click();
   await editor(page).getByRole('button', { name: 'Save changes' }).click();
