@@ -62,4 +62,10 @@ const noteText = ({ title, body, items }) => [title.trim(), body.trim(), items.f
 // Single place that builds a note from a draft: used by the editor save and Today quick add.
 const buildNote = (draft, base) => { const items = (draft.items ?? []).filter(item => item.text.trim()); return { ...(base ? {} : { pinned: false, archived: false }), ...draft, items, id: base?.id ?? newId(), title: deriveTitle(draft.title, draft.body, items), body: draft.body.trim(), updatedAtMs: timestampNow(base?.updatedAtMs) }; };
 
-export { SORTS, SORT_NAMES, BUILT_IN_TAGS, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, suggestTitle, deriveTitle, noteText, buildNote };
+// Trash: deletedAtMs marks a note as trashed; after TRASH_DAYS it is purged on load.
+const TRASH_DAYS = 30;
+const isExpired = (note, now) => note.deletedAtMs != null && now - note.deletedAtMs > TRASH_DAYS * 864e5;
+// Whole calendar days (device local time) between a trash time and now: 'Deleted today' / 'yesterday' / 'N days ago'.
+const deletedAgo = (ms, now = Date.now()) => { const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Deleted today' : days === 1 ? 'Deleted yesterday' : `Deleted ${days} days ago`; };
+
+export { TRASH_DAYS, isExpired, deletedAgo, SORTS, SORT_NAMES, BUILT_IN_TAGS, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, suggestTitle, deriveTitle, noteText, buildNote };

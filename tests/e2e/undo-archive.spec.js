@@ -64,18 +64,30 @@ test('a second archive replaces the toast, restarts the timer, and Undo restores
   await expect(page.getByText('First note', { exact: true })).toHaveCount(0);
 });
 
-test('no stale Undo once the note is restored from the editor; delete shows none', async ({ page }) => {
+test('no stale Undo once the note is restored from the editor; delete replaces it with the Trash toast', async ({ page }) => {
   await archive(page, 'First note');
   await archiveCount(page).click();
   await page.getByText('First note', { exact: true }).click();
   await page.getByText('Restore', { exact: true }).click();
   await expect(toast(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'View active notes' }).click();
-  page.on('dialog', dialog => dialog.accept());
   await page.getByText('Second note', { exact: true }).click();
   await page.getByText('Delete', { exact: true }).click();
   await expect(page.getByText('Second note', { exact: true })).toHaveCount(0);
-  await expect(toast(page)).toHaveCount(0);
+  await expect(toast(page).getByText('Moved to Trash', { exact: true })).toBeVisible();
+  await expect(undo(page)).toHaveCount(0);
+});
+
+test('archive then delete: one toast, the latest one', async ({ page }) => {
+  await archive(page, 'First note');
+  await page.getByText('Second note', { exact: true }).click();
+  await page.getByText('Delete', { exact: true }).click();
+  await expect(toast(page)).toHaveCount(1);
+  await expect(toast(page).getByText('Moved to Trash', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo delete' }).click();
+  await expect(page.getByText('Second note', { exact: true })).toBeVisible();
+  // First note stays archived.
+  await expect(archiveCount(page)).toHaveText('Archive · 2');
 });
 
 test('on a 320 wide screen the toast stays clear of the + button', async ({ page }) => {

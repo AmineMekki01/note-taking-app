@@ -30,7 +30,7 @@ function NotesApp() {
   const [editor, setEditor] = useState({ open: false, note: null }); // title: prefill for a new note made from a [[link]]
   const [lastTag, setLastTag] = useState('personal'); // a tag id
   const [quick, setQuick] = useState('');
-  const [undo, setUndo] = useState(null); // { id }: a new object per archive restarts the timer
+  const [undo, setUndo] = useState(null); // { id, kind: 'archive' | 'trash' }: a new object per archive or delete restarts the timer
   const [tapped, setTapped] = useState(null); // { id }: the note of a tapped notification, until notes hydrate
   const [openRequest, setOpenRequest] = useState(null); // { note }: open it from the editor, which asks about unsaved changes first
   const scheme = useColorScheme(); // live: re-renders when the OS appearance changes
@@ -47,18 +47,23 @@ function NotesApp() {
   useEffect(() => {
     if (!tapped || !hydrated) return;
     setTapped(null);
-    const note = notes.find(n => n.id === tapped.id);
+    const note = live.find(n => n.id === tapped.id);
     if (!note) return; // deleted: the app just opens where it was
     if (editor.open) setOpenRequest({ note }); else openNote(note);
   }, [tapped, hydrated]);
 
-  const active = notes.filter(note => !note.archived);
+  // Trashed notes are invisible everywhere but the Trash sheet.
+  const live = notes.filter(note => !note.deletedAtMs);
+  const trashed = notes.filter(note => note.deletedAtMs);
+  const active = live.filter(note => !note.archived);
   // A deleted tag can't stay the filter or the quick-add tag; an emptied Untagged goes back to All too.
   useEffect(() => {
     if (lastTag != null && !tags.some(t => t.id === lastTag)) setLastTag(null);
     if (filter !== 'All' && !(filter === 'Untagged' ? active.some(n => n.tagId == null) : tags.some(t => t.id === filter))) setFilter('All');
   }, [tags, notes]);
-  const archivedCount = notes.length - active.length;
+  const archivedCount = live.length - active.length;
+  // Only while the note is still archived / still in Trash.
+  const undoShown = undo && notes.some(n => n.id === undo.id && (undo.kind === 'trash' ? n.deletedAtMs : n.archived && !n.deletedAtMs)) ? undo : null;
   const blocked = notifications && permission === 'denied'; // null on web, so never there
 
   const openNew = () => setEditor({ open: true, note: null });
@@ -75,9 +80,9 @@ function NotesApp() {
   const toggleNotifications = on => { setNotifications(on); if (on) notesStore.askPermission(); };
   const quickAdd = text => { if (notesStore.quickAdd(text, lastTag)) setQuick(''); };
   const duplicate = note => { notesStore.duplicate(note); closeEditor(); };
-  const archive = id => { notesStore.archive(id); setUndo({ id }); closeEditor(); };
+  const archive = id => { notesStore.archive(id); setUndo({ id, kind: 'archive' }); closeEditor(); };
   const restore = id => { notesStore.restore(id); closeEditor(); };
-  const remove = id => confirm('Delete this note?', 'This action cannot be undone.', 'Delete', () => { notesStore.remove(id); closeEditor(); });
+  const remove = id => { notesStore.trash(id); setUndo({ id, kind: 'trash' }); closeEditor(); };
   const resetNotes = () => confirm('Reset sample notes?', 'This replaces every saved note on this device with the three sample notes.', 'Reset', () => { notesStore.reset(); setTab('Today'); setShowArchived(false); });
   const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { notesStore.resetCorrupt(); setTab('Today'); setShowArchived(false); });
 
@@ -92,12 +97,12 @@ function NotesApp() {
           <Pressable accessibilityRole="button" accessibilityLabel="Reset saved data" testID="storage-reset" style={styles.bannerBtn} onPress={resetCorrupt}><Ionicons name="refresh-outline" size={16} color={C.red} /><Text style={styles.bannerBtnText}>Reset</Text></Pressable>
         </View>
       </View>}
-      <Home settings={<Settings activeCount={active.length} notes={notes} tags={tags} onAddTag={notesStore.addTag} onUpdateTag={notesStore.updateTag} onDeleteTag={notesStore.deleteTag} notifications={notifications} setNotifications={toggleNotifications} blocked={blocked} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
-        tab={tab} notes={notes} tags={tags} active={active} archivedCount={archivedCount} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} sort={sort} setSort={setSort}
+      <Home settings={<Settings activeCount={active.length} notes={live} trashed={trashed} onRestoreTrash={notesStore.untrash} onPurge={notesStore.purge} tags={tags} onAddTag={notesStore.addTag} onUpdateTag={notesStore.updateTag} onDeleteTag={notesStore.deleteTag} notifications={notifications} setNotifications={toggleNotifications} blocked={blocked} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
+        tab={tab} notes={live} tags={tags} active={active} archivedCount={archivedCount} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} sort={sort} setSort={setSort}
         pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} showArchived={showArchived} setShowArchived={setShowArchived} quick={quick} setQuick={setQuick} quickAdd={quickAdd}
-        undo={undo} onUndo={() => { restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />
+        undo={undoShown} onUndo={() => { if (undo.kind === 'trash') notesStore.untrash(undo.id); else restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
-      <Editor visible={editor.open} note={editor.note} openRequest={openRequest} blocked={blocked} newTitle={editor.title} notes={notes} tags={tags} onAddTag={notesStore.addTag} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
+      <Editor visible={editor.open} note={editor.note} openRequest={openRequest} blocked={blocked} newTitle={editor.title} notes={live} tags={tags} onAddTag={notesStore.addTag} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
     </View>
   </SafeAreaView></ThemeContext.Provider>;
 }

@@ -55,7 +55,7 @@ function Home({ settings, tab, notes, tags, active, archivedCount, query, setQue
           : <FlatList {...listProps} data={filteredNotes} />}
       </>}
       {tab !== 'Today' && <Pressable accessibilityRole="button" accessibilityLabel="Create a new note" style={styles.fab} onPress={openNew}><Ionicons name="add" size={28} color={C.onAccent} /></Pressable>}
-      {notes.some(note => note.id === undo?.id && note.archived) && <View testID="undo-toast" accessibilityLiveRegion="polite" aria-live="polite" style={[styles.toast, tab === 'Today' && styles.toastWide]}><Text style={styles.toastText}>Note archived</Text><Pressable accessibilityRole="button" accessibilityLabel="Undo archive" style={styles.toastBtn} onPress={() => { onUndo(); }}><Text style={styles.toastBtnText}>Undo</Text></Pressable></View>}
+      {undo && <View testID="undo-toast" accessibilityLiveRegion="polite" aria-live="polite" style={[styles.toast, tab === 'Today' && styles.toastWide]}><Text style={styles.toastText}>{undo.kind === 'trash' ? 'Moved to Trash' : 'Note archived'}</Text><Pressable accessibilityRole="button" accessibilityLabel={undo.kind === 'trash' ? 'Undo delete' : 'Undo archive'} style={styles.toastBtn} onPress={() => { onUndo(); }}><Text style={styles.toastBtnText}>Undo</Text></Pressable></View>}
   </>;
 }
 
