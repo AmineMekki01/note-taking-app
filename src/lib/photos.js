@@ -38,4 +38,7 @@ const copyPhotos = photos => Promise.all((photos ?? []).map(async p => {
   return { ...p, id, uri: fileFor(id) };
 }));
 
-export { pickPhoto, deletePhotos, copyPhotos };
+// Reset: the whole folder, so orphans from crashes or discarded sessions go too. pickPhoto recreates it.
+const deleteAllPhotos = () => web ? Promise.resolve() : FileSystem.deleteAsync(DIR, { idempotent: true }).catch(() => {});
+
+export { pickPhoto, deletePhotos, copyPhotos, deleteAllPhotos };
