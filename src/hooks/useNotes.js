@@ -70,13 +70,13 @@ export function useNotes(prefs) {
     // After setNotes, in the same batch: a new grant reschedules from notes that already hold this id.
     setPermission(status);
   };
-  // Web: write the list with this draft saved before the editor closes, so a full localStorage (data URI photos) keeps the draft open.
-  // The save effect writes the final list right after. Native storage has no such cap here.
-  const fits = async (draft, base) => {
+  // Web: write the list a change would produce before making it, so a full localStorage (data URI photos) refuses it
+  // instead of every later save failing silently. The save effect writes the final list right after. Native storage has no such cap here.
+  const fitsList = async list => {
     if (Platform.OS !== 'web' || !hydrated || storageCorrupt) return true;
-    const note = buildNote(draft, base);
-    try { await writeNotes(base ? notes.map(n => n.id === note.id ? { ...n, ...note } : n) : [note, ...notes], tags); return true; } catch (_) { return false; }
+    try { await writeNotes(list, tags); return true; } catch (_) { return false; }
   };
+  const fits = (draft, base) => { const note = buildNote(draft, base); return fitsList(base ? notes.map(n => n.id === note.id ? { ...n, ...note } : n) : [note, ...notes]); };
   const askPermission = () => requestPermission().then(setPermission);
   // Returns false when there is nothing to add.
   const quickAdd = (text, tagId) => {
@@ -89,7 +89,7 @@ export function useNotes(prefs) {
   // Like togglePin, leaves updatedAtMs alone so the list does not reorder under the finger.
   const toggleItem = (noteId, itemId) => setNotes(current => current.map(note => note.id === noteId ? { ...note, items: note.items.map(item => item.id === itemId ? { ...item, done: !item.done } : item) } : note));
   const markDone = note => { cancelReminder(note.notificationId); setNotes(current => current.map(n => n.id === note.id ? { ...n, reminder: 'No reminder', remindAt: null, notificationId: undefined } : n)); };
-  const duplicate = async note => { const photos = await copyPhotos(note.photos); const copy = { ...note, photos, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; setNotes(current => [copy, ...current]); };
+  const duplicate = async note => { const photos = await copyPhotos(note.photos); const copy = { ...note, photos, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; if (!await fitsList([copy, ...notes])) return false; setNotes(current => [copy, ...current]); return true; };
   const archive = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.map(note => note.id === id ? { ...note, archived: true, notificationId: undefined, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); };
   // Restoring (including Undo) reschedules the notification archive() cancelled, if it is still in the future.
   const restore = id => {
