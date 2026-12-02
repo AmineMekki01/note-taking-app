@@ -100,11 +100,11 @@ test('photos have n-of-total labels; the viewer opens, Esc closes only it and fo
 test('Remove asks first, the tile goes, Save keeps it gone after reload; Cancel keeps it', async ({ page }) => {
   await seed(page, [note('1', 'Two photos', { photos: [P1, P2] })]);
   await open(page);
+  // The real browser confirm, not a stub: it takes focus from the page, which a sync stub hides (QA #45).
   const asked = [];
   let answer = false;
-  await page.exposeFunction('__asked', m => asked.push(m));
-  await page.evaluate(() => { window.confirm = m => { window.__asked(m); return window.__answer; }; });
-  const remove = async () => { await page.evaluate(a => { window.__answer = a; }, answer); await page.getByRole('button', { name: 'Remove photo' }).click(); };
+  page.on('dialog', d => { asked.push(d.message()); answer ? d.accept() : d.dismiss(); });
+  const remove = () => page.getByRole('button', { name: 'Remove photo' }).click();
 
   await openNote(page, 'Two photos');
   await tile(page, 'Photo 1 of 2').click();
@@ -118,6 +118,8 @@ test('Remove asks first, the tile goes, Save keeps it gone after reload; Cancel 
   await expect(page.getByRole('button', { name: 'Close photo' })).toHaveCount(0);
   await expect(tile(page, 'Photo 1 of 1')).toBeVisible();
   await expect(tile(page, 'Add photo')).toBeFocused();
+  await page.waitForTimeout(500); // and it stays there once the viewer's fade-out ends
+  await expect(tile(page, 'Add photo')).toBeFocused();
   await tile(page, 'Photo 1 of 1').click();
   await expect(page.getByText(/ of /)).toHaveCount(0); // no '1 of 1' counter
   await page.getByRole('button', { name: 'Close photo' }).click();
@@ -129,6 +131,19 @@ test('Remove asks first, the tile goes, Save keeps it gone after reload; Cancel 
   expect((await stored(page))[0].photos).toEqual([P2]);
   await openNote(page, 'Two photos');
   await expect(tile(page, 'Photo 1 of 1')).toBeVisible();
+});
+
+test('320x640, real confirm: removing the last of 3 photos leaves focus on Add photo, not Save (QA #45)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await seed(page, [note('1', 'Three photos', { photos: [P1, P2, { ...P1, id: 'p3' }] })]);
+  await open(page);
+  page.on('dialog', d => d.accept());
+  await openNote(page, 'Three photos');
+  await tile(page, 'Photo 3 of 3').click();
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(tile(page, 'Photo 2 of 2')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(tile(page, 'Add photo')).toBeFocused();
 });
 
 test('only photos changed: closing asks to discard, and Discard keeps the saved photos', async ({ page }) => {

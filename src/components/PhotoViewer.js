@@ -5,12 +5,12 @@ import { useTheme } from '../theme';
 
 // Full screen and black in every theme, so photos read true. index is the photo shown, null when closed.
 // Esc, Android back and ✕ close only this: RNW sends Escape to the topmost Modal only.
-function PhotoViewer({ photos, index, onClose, onRemove }) {
+function PhotoViewer({ photos, index, onClose, onDismiss, onRemove }) {
   const { styles } = useTheme();
   const closeRef = useRef(null);
   const photo = index === null ? null : photos[index];
   useEffect(() => { if (photo) closeRef.current?.focus?.(); }, [!!photo]);
-  return <Modal visible={!!photo} transparent animationType="fade" onRequestClose={onClose}>
+  return <Modal visible={!!photo} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
     <SafeAreaView style={styles.viewer}>
       <View style={styles.viewerBar}>
         <Pressable ref={closeRef} accessibilityRole="button" accessibilityLabel="Close photo" onPress={onClose} style={styles.viewerButton}><Ionicons name="close" size={22} color="#FFFFFF" /></Pressable>
