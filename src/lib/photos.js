@@ -17,6 +17,7 @@ const pickPhoto = async (source, onCopying) => {
   const result = await (camera ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options));
   if (result.canceled || !result.assets?.length) return {};
   const { uri, width, height } = result.assets[0];
+  if (!width) throw new Error('not an image'); // web: a file that doesn't decode as an image (picker set to 'All files')
   const id = newId();
   // shortcut: web keeps photos as data URIs in localStorage (~5MB cap), move to IndexedDB if web becomes a real target
   if (web) return { photo: { id, uri, width, height } };

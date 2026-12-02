@@ -209,3 +209,32 @@ test('Duplicate gives the copy its own photo ids', async ({ page }) => {
   expect(copy.photos).toEqual([{ ...P1, id: expect.any(String) }]);
   expect(copy.photos[0].id).not.toBe('p1');
 });
+
+test('storage full on Duplicate: a message, no copy, and later changes still save (QA #45)', async ({ page }) => {
+  await seed(page, [note('1', 'Original', { photos: [P1] })]);
+  await open(page);
+  await openNote(page, 'Original');
+  await page.evaluate(() => { window.__storageFull = true; });
+  await editor(page).getByText('Duplicate', { exact: true }).click();
+  await expect(page.getByTestId('copy-toast')).toHaveText("Couldn't duplicate: storage is full. Remove a photo and try again.");
+  await expect(editor(page).getByText('PHOTOS', { exact: true })).toBeVisible(); // the editor stays open
+  await page.evaluate(() => { window.__storageFull = false; });
+  await editor(page).getByRole('button', { name: 'Close editor' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0); // slid out: its focus trap would take the quick-add Enter
+  await expect(page.getByText('Original (copy)')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Today' }).click();
+  await page.getByTestId('quick-add').fill('Buy milk after duplicate');
+  await page.getByTestId('quick-add').press('Enter');
+  await expect.poll(async () => (await stored(page)).map(n => n.title)).toEqual(['Buy milk after duplicate', 'Original']);
+});
+
+test('a file that is not an image: "Couldn\'t add photo", no tile (QA #45)', async ({ page }) => {
+  await seed(page, [note('1', 'Books')]);
+  await open(page);
+  await openNote(page, 'Books');
+  const chooser = page.waitForEvent('filechooser');
+  await editor(page).getByRole('button', { name: 'Add photo' }).click();
+  await (await chooser).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a photo') });
+  await expect(page.getByTestId('copy-toast')).toHaveText("Couldn't add photo");
+  await expect(editor(page).getByRole('button', { name: /^Photo / })).toHaveCount(0);
+});
