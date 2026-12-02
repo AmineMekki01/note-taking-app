@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { BUILT_IN_TAGS, STARTER, timestampNow, newId, buildNote, isExpired } from '../lib/notes';
 import { cancelReminder, cancelAllReminders, scheduleReminder, permissionStatus, requestPermission } from '../lib/reminders';
 import { loadAll, saveNotes, savePrefs, writeNotes } from '../storage/storage';
-import { deletePhotos, copyPhotos } from '../lib/photos';
+import { deletePhotos, copyPhotos, deleteAllPhotos } from '../lib/photos';
 import { nextColour } from '../lib/tags';
 
 // Notes that are gone for good take their photo files with them.
@@ -111,7 +111,7 @@ export function useNotes(prefs) {
   const updateTag = (id, change) => setTags(current => current.map(t => t.id === id ? { ...t, ...change } : t));
   // Its notes (archived ones too) lose the tag but are kept.
   const deleteTag = id => { setTags(current => current.filter(t => t.id !== id)); setNotes(current => current.map(n => n.tagId === id ? { ...n, tagId: null } : n)); };
-  const reset = () => { cancelAllReminders(); onPurge(notes); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
+  const reset = () => { cancelAllReminders(); deleteAllPhotos(); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
   // Also resets prefs and resumes saving; the batched state update writes starter notes and default prefs together.
   const resetCorrupt = () => { reset(); prefs.resetPrefs(); setStorageCorrupt(false); };
 
