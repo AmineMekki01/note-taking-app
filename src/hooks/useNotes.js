@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { BUILT_IN_TAGS, STARTER, timestampNow, newId, buildNote } from '../lib/notes';
 import { cancelReminder, cancelAllReminders, scheduleReminder, permissionStatus, requestPermission } from '../lib/reminders';
 import { loadAll, saveNotes, savePrefs } from '../storage/storage';
+import { nextColour } from '../lib/tags';
 
 // Notes state and persistence. Takes usePrefs() so one load fills both and one corrupt flag stops both saves.
 export function useNotes(prefs) {
@@ -83,9 +84,14 @@ export function useNotes(prefs) {
     if (note) scheduleReminder({ ...note, archived: false }, allowed).then(notificationId => { if (notificationId) setNotes(current => current.map(n => n.id === id ? { ...n, notificationId } : n)); });
   };
   const remove = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.filter(note => note.id !== id)); };
+  // Callers validate names with tagNameError; addTag returns the new tag so the editor can select it.
+  const addTag = name => { const tag = { id: newId(), name: name.trim(), color: nextColour(tags) }; setTags(current => [...current, tag]); return tag; };
+  const updateTag = (id, change) => setTags(current => current.map(t => t.id === id ? { ...t, ...change } : t));
+  // Its notes (archived ones too) lose the tag but are kept.
+  const deleteTag = id => { setTags(current => current.filter(t => t.id !== id)); setNotes(current => current.map(n => n.tagId === id ? { ...n, tagId: null } : n)); };
   const reset = () => { cancelAllReminders(); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
   // Also resets prefs and resumes saving; the batched state update writes starter notes and default prefs together.
   const resetCorrupt = () => { reset(); prefs.resetPrefs(); setStorageCorrupt(false); };
 
-  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, remove, reset, resetCorrupt };
+  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, remove, reset, resetCorrupt, addTag, updateTag, deleteTag };
 }

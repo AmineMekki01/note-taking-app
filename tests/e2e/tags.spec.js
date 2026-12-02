@@ -121,6 +121,7 @@ test('a very long tag name truncates on the filter chip and the card pill at 375
   await open(page);
   await notesTab(page);
   const chip = page.getByRole('button', { name: `${LONG} 1 notes` });
+  await chip.scrollIntoViewIfNeeded(); // the filter row scrolls sideways (#38)
   const box = await chip.boundingBox();
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   await expect(chip.getByText('1', { exact: true })).toBeInViewport({ ratio: 1 });
