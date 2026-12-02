@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { BUILT_IN_TAGS, STARTER, timestampNow, newId, buildNote } from '../lib/notes';
+import { BUILT_IN_TAGS, STARTER, timestampNow, newId, buildNote, isExpired } from '../lib/notes';
 import { cancelReminder, cancelAllReminders, scheduleReminder, permissionStatus, requestPermission } from '../lib/reminders';
 import { loadAll, saveNotes, savePrefs } from '../storage/storage';
 import { nextColour } from '../lib/tags';
+
+// TODO(F6): delete the photo files of purged notes here.
+const onPurge = notes => {};
 
 // Notes state and persistence. Takes usePrefs() so one load fills both and one corrupt flag stops both saves.
 export function useNotes(prefs) {
@@ -19,7 +22,8 @@ export function useNotes(prefs) {
     let mounted = true;
     loadAll().then(({ notes: saved, prefs: savedPrefs, tags: savedTags, corrupt }) => {
       if (!mounted) return;
-      if (saved) setNotes(saved);
+      // Trash older than 30 days goes for good; the save effect writes the list without it.
+      if (saved) { const now = Date.now(); onPurge(saved.filter(n => isExpired(n, now))); setNotes(saved.filter(n => !isExpired(n, now))); }
       if (savedTags) setTags(savedTags);
       prefs.load(savedPrefs);
       setStorageCorrupt(corrupt);
@@ -40,7 +44,7 @@ export function useNotes(prefs) {
     if (!hydrated) return;
     if (!notifications) { cancelAllReminders(); return; }
     if (permission !== 'granted') return;
-    const due = notes.filter(n => !n.archived && n.remindAt > Date.now());
+    const due = notes.filter(n => !n.archived && !n.deletedAtMs && n.remindAt > Date.now());
     Promise.all(due.map(n => scheduleReminder(n, true).then(id => [n.id, id]))).then(pairs => {
       const ids = new Map(pairs);
       if (ids.size) setNotes(current => current.map(n => ids.has(n.id) ? { ...n, notificationId: ids.get(n.id) } : n));
@@ -83,7 +87,15 @@ export function useNotes(prefs) {
     setNotes(current => current.map(note => note.id === id ? { ...note, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) } : note));
     if (note) scheduleReminder({ ...note, archived: false }, allowed).then(notificationId => { if (notificationId) setNotes(current => current.map(n => n.id === id ? { ...n, notificationId } : n)); });
   };
-  const remove = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.filter(note => note.id !== id)); };
+  // Delete moves to Trash; untrash (Restore, Undo) reschedules a future reminder unless the note is archived.
+  const trash = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.map(note => note.id === id ? { ...note, deletedAtMs: Date.now(), notificationId: undefined } : note)); };
+  const untrash = id => {
+    const note = notes.find(n => n.id === id);
+    setNotes(current => current.map(n => n.id === id ? { ...n, deletedAtMs: undefined } : n));
+    if (note) scheduleReminder({ ...note, deletedAtMs: undefined }, allowed).then(notificationId => { if (notificationId) setNotes(current => current.map(n => n.id === id ? { ...n, notificationId } : n)); });
+  };
+  // Delete forever and Empty Trash.
+  const purge = ids => { onPurge(notes.filter(n => ids.includes(n.id))); setNotes(current => current.filter(n => !ids.includes(n.id))); };
   // Callers validate names with tagNameError; addTag returns the new tag so the editor can select it.
   const addTag = name => { const tag = { id: newId(), name: name.trim(), color: nextColour(tags) }; setTags(current => [...current, tag]); return tag; };
   const updateTag = (id, change) => setTags(current => current.map(t => t.id === id ? { ...t, ...change } : t));
@@ -93,5 +105,5 @@ export function useNotes(prefs) {
   // Also resets prefs and resumes saving; the batched state update writes starter notes and default prefs together.
   const resetCorrupt = () => { reset(); prefs.resetPrefs(); setStorageCorrupt(false); };
 
-  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, remove, reset, resetCorrupt, addTag, updateTag, deleteTag };
+  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, trash, untrash, purge, reset, resetCorrupt, addTag, updateTag, deleteTag };
 }
