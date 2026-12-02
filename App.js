@@ -3,7 +3,9 @@ import { Pressable, SafeAreaView, Text, useColorScheme, View } from 'react-nativ
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { themeFor, ThemeContext } from './src/theme';
-import { notify, confirm } from './src/lib/platform';
+import { notify, confirm, shareFile } from './src/lib/platform';
+import { buildBackup, backupName } from './src/lib/backup';
+import { photoBase64 } from './src/lib/photos';
 import { onReminderTap } from './src/lib/reminders';
 import { useNotes } from './src/hooks/useNotes';
 import { usePrefs } from './src/hooks/usePrefs';
@@ -85,6 +87,12 @@ function NotesApp() {
   const restore = id => { notesStore.restore(id); closeEditor(); };
   const remove = id => { notesStore.trash(id); setUndo({ id, kind: 'trash' }); closeEditor(); };
   const resetNotes = () => confirm('Reset sample notes?', 'This replaces every saved note on this device with the three sample notes.', 'Reset', () => { notesStore.reset(); setTab('Today'); setShowArchived(false); });
+  const exportBackup = async () => {
+    try {
+      const now = new Date();
+      await shareFile(backupName(now), JSON.stringify(await buildBackup({ notes, tags, prefs: { notifications, theme, sort } }, photoBase64, now)));
+    } catch (_) { notify("Couldn't export backup", "Your notes weren't changed. Try again."); }
+  };
   const resetCorrupt = () => confirm('Reset saved data?', "This replaces your unreadable saved notes and settings with the three sample notes and default settings. This can't be undone.", 'Reset', () => { notesStore.resetCorrupt(); setTab('Today'); setShowArchived(false); });
 
   return <ThemeContext.Provider value={current}><SafeAreaView style={styles.safe}>
@@ -98,7 +106,7 @@ function NotesApp() {
           <Pressable accessibilityRole="button" accessibilityLabel="Reset saved data" testID="storage-reset" style={styles.bannerBtn} onPress={resetCorrupt}><Ionicons name="refresh-outline" size={16} color={C.red} /><Text style={styles.bannerBtnText}>Reset</Text></Pressable>
         </View>
       </View>}
-      <Home settings={<Settings activeCount={active.length} notes={live} trashed={trashed} onRestoreTrash={notesStore.untrash} onPurge={notesStore.purge} tags={tags} onAddTag={notesStore.addTag} onUpdateTag={notesStore.updateTag} onDeleteTag={notesStore.deleteTag} notifications={notifications} setNotifications={toggleNotifications} blocked={blocked} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} />}
+      <Home settings={<Settings activeCount={active.length} notes={live} trashed={trashed} onRestoreTrash={notesStore.untrash} onPurge={notesStore.purge} tags={tags} onAddTag={notesStore.addTag} onUpdateTag={notesStore.updateTag} onDeleteTag={notesStore.deleteTag} notifications={notifications} setNotifications={toggleNotifications} blocked={blocked} theme={theme} setTheme={setTheme} archivedCount={archivedCount} onViewArchive={() => { setTab('Notes'); setShowArchived(true); }} onReset={resetNotes} onExport={exportBackup} storageCorrupt={storageCorrupt} />}
         tab={tab} notes={live} tags={tags} active={active} archivedCount={archivedCount} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} sort={sort} setSort={setSort}
         pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} showArchived={showArchived} setShowArchived={setShowArchived} quick={quick} setQuick={setQuick} quickAdd={quickAdd}
         undo={undoShown} onUndo={() => { if (undo.kind === 'trash') notesStore.untrash(undo.id); else restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />

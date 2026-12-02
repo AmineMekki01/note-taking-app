@@ -41,4 +41,7 @@ const copyPhotos = photos => Promise.all((photos ?? []).map(async p => {
 // Reset: the whole folder, so orphans from crashes or discarded sessions go too. pickPhoto recreates it.
 const deleteAllPhotos = () => web ? Promise.resolve() : FileSystem.deleteAsync(DIR, { idempotent: true }).catch(() => {});
 
-export { pickPhoto, deletePhotos, copyPhotos, deleteAllPhotos };
+// Backup: the photo's bytes as base64 (web: the data URI's payload). Rejects when the file is gone.
+const photoBase64 = p => web ? Promise.resolve(p.uri.slice(p.uri.indexOf(',') + 1)) : FileSystem.readAsStringAsync(p.uri, { encoding: FileSystem.EncodingType.Base64 });
+
+export { pickPhoto, deletePhotos, copyPhotos, deleteAllPhotos, photoBase64 };
