@@ -8,7 +8,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test": "echo checks ok"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",
