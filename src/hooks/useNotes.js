@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { BUILT_IN_TAGS, STARTER, timestampNow, newId, buildNote, isExpired } from '../lib/notes';
 import { cancelReminder, cancelAllReminders, scheduleReminder, permissionStatus, requestPermission } from '../lib/reminders';
 import { loadAll, saveNotes, savePrefs, writeNotes } from '../storage/storage';
-import { deletePhotos, copyPhotos, deleteAllPhotos } from '../lib/photos';
+import { deletePhotos, copyPhotos, deleteAllPhotos, restorePhoto } from '../lib/photos';
 import { nextColour } from '../lib/tags';
 
 // Notes that are gone for good take their photo files with them.
@@ -111,9 +111,32 @@ export function useNotes(prefs) {
   const updateTag = (id, change) => setTags(current => current.map(t => t.id === id ? { ...t, ...change } : t));
   // Its notes (archived ones too) lose the tag but are kept.
   const deleteTag = id => { setTags(current => current.filter(t => t.id !== id)); setNotes(current => current.map(n => n.tagId === id ? { ...n, tagId: null } : n)); };
+  // A mergeBackup() plan. All or nothing: photo files first, then one awaited write of the whole list; if anything fails
+  // the new files go and the notes stay as they were (rejects). Then replaced copies lose their old files and notifications.
+  const importBackup = async ({ changed, tags: merged }) => {
+    const written = [];
+    let list;
+    try {
+      const restored = new Map();
+      for (const note of changed) {
+        const photos = [];
+        for (const p of note.photos) { const photo = await restorePhoto(p); written.push(photo); photos.push(photo); }
+        restored.set(note.id, { ...note, photos });
+      }
+      list = [...[...restored.values()].filter(n => !notes.some(m => m.id === n.id)), ...notes.map(n => restored.get(n.id) ?? n)];
+      await writeNotes(list, merged);
+    } catch (e) { deletePhotos(written); throw e; }
+    const replaced = notes.filter(n => changed.some(c => c.id === n.id));
+    replaced.forEach(n => cancelReminder(n.notificationId));
+    deletePhotos(replaced.flatMap(n => n.photos ?? []));
+    setNotes(list);
+    setTags(merged);
+    // Only when already allowed: import never asks for permission. Trashed notes stay silent.
+    changed.filter(n => !n.deletedAtMs).forEach(n => scheduleReminder(n, allowed).then(notificationId => { if (notificationId) setNotes(current => current.map(m => m.id === n.id ? { ...m, notificationId } : m)); }));
+  };
   const reset = () => { cancelAllReminders(); deleteAllPhotos(); setNotes(STARTER); setTags(BUILT_IN_TAGS); };
   // Also resets prefs and resumes saving; the batched state update writes starter notes and default prefs together.
   const resetCorrupt = () => { reset(); prefs.resetPrefs(); setStorageCorrupt(false); };
 
-  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, fits, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, trash, untrash, purge, reset, resetCorrupt, addTag, updateTag, deleteTag };
+  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, fits, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, trash, untrash, purge, importBackup, reset, resetCorrupt, addTag, updateTag, deleteTag };
 }

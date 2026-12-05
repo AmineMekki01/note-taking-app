@@ -44,4 +44,14 @@ const deleteAllPhotos = () => web ? Promise.resolve() : FileSystem.deleteAsync(D
 // Backup: the photo's bytes as base64 (web: the data URI's payload). Rejects when the file is gone.
 const photoBase64 = p => web ? Promise.resolve(p.uri.slice(p.uri.indexOf(',') + 1)) : FileSystem.readAsStringAsync(p.uri, { encoding: FileSystem.EncodingType.Base64 });
 
-export { pickPhoto, deletePhotos, copyPhotos, deleteAllPhotos, photoBase64 };
+// Import: a backup photo ({ ..., dataBase64 }) back to a file of its own, under a new id so no existing file is overwritten
+// (web: a data URI, image type kept from the backup's uri). Rejects when the write fails.
+const restorePhoto = async ({ uri, width, height, dataBase64 }) => {
+  const id = newId();
+  if (web) return { id, uri: `${/^data:image\/[\w.+-]+;base64,/.exec(uri)?.[0] ?? 'data:image/jpeg;base64,'}${dataBase64}`, width, height };
+  await FileSystem.makeDirectoryAsync(DIR, { intermediates: true });
+  await FileSystem.writeAsStringAsync(fileFor(id), dataBase64, { encoding: FileSystem.EncodingType.Base64 });
+  return { id, uri: fileFor(id), width, height };
+};
+
+export { pickPhoto, deletePhotos, copyPhotos, deleteAllPhotos, photoBase64, restorePhoto };
