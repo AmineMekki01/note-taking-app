@@ -75,7 +75,7 @@ const open = async page => { await page.goto('/'); await expect(page.getByTestId
 const dialogs = (page, answer) => page.evaluate(a => {
   window.__said = [];
   window.alert = m => { window.__said.push(m); };
-  window.confirm = m => { window.__said.push(m); window.__rowAtConfirm = document.querySelector('[data-testid="import-backup"]').textContent; return a; };
+  window.confirm = m => { window.__said.push(m); window.__rowAtConfirm = document.querySelector('[data-testid="import-backup"]')?.textContent; return a; };
 }, answer);
 const said = page => page.evaluate(() => window.__said);
 const importFile = async (page, content) => {
@@ -134,6 +134,10 @@ test('Export, Delete forever, Import: notes come back with photo, tag, checklist
   const card = page.getByText('Trip', { exact: true }).locator('xpath=ancestor::*[.//*[@aria-label="Pin note" or @aria-label="Unpin note"]][1]');
   await expect(card.getByRole('img', { name: '1 photo', exact: true })).toBeVisible();
   await expect(card.locator('xpath=..').getByText('Recipes', { exact: true })).toBeVisible();
+  // The imported locked note is locked on its card straight away.
+  const secret = page.getByText('Secret', { exact: true }).locator('xpath=ancestor::*[.//*[@aria-label="Pin note" or @aria-label="Unpin note"]][1]');
+  await expect(secret.getByTestId('card-locked')).toBeVisible();
+  await expect(secret).not.toContainText('pin 1234');
 
   // Same file again: nothing to change, no confirm, no duplicates.
   await tab(page, 'Settings');

@@ -9,7 +9,8 @@
     "ios": { "supportsTablet": true, "bundleIdentifier": "com.morrow.notes" },
     "android": { "adaptiveIcon": { "backgroundColor": "#276044" }, "package": "com.morrow.notes" },
     "plugins": [
-      ["expo-image-picker", { "cameraPermission": "Morrow uses the camera to add photos to your notes.", "photosPermission": "Morrow uses your photo library to add photos to your notes." }]
+      ["expo-image-picker", { "cameraPermission": "Morrow uses the camera to add photos to your notes.", "photosPermission": "Morrow uses your photo library to add photos to your notes." }],
+      ["expo-local-authentication", { "faceIDPermission": "Morrow uses Face ID to open notes you've locked." }]
     ]
   }
 }

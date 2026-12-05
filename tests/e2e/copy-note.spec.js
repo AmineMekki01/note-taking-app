@@ -108,7 +108,8 @@ test('at 320 wide the toast sits at the top, leaves Close clear and moves nothin
   await copy(page).scrollIntoViewIfNeeded(); // measure after scrolling, so only the toast could move things
   const title = dialog(page).getByPlaceholder('Title');
   const before = await title.boundingBox();
-  const row = await Promise.all(['Duplicate', 'Copy', 'Archive', 'Delete'].map(name => dialog(page).getByText(name, { exact: true }).boundingBox()));
+  // Six actions wrap at 320 since Lock (#53); Duplicate and Copy stay on the first row.
+  const row = await Promise.all(['Duplicate', 'Copy'].map(name => dialog(page).getByText(name, { exact: true }).boundingBox()));
   expect(new Set(row.map(box => box.y)).size).toBe(1);
   await copy(page).click();
   const bar = await toast(page).boundingBox();

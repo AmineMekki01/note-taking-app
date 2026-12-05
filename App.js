@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, Text, useColorScheme, View } from 'react-native';
+import { AppState, Pressable, SafeAreaView, Text, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { themeFor, ThemeContext } from './src/theme';
@@ -7,6 +7,7 @@ import { notify, confirm, shareFile, pickTextFile } from './src/lib/platform';
 import { buildBackup, backupName, readBackup, mergeBackup, importSummary } from './src/lib/backup';
 import { photoBase64 } from './src/lib/photos';
 import { onReminderTap } from './src/lib/reminders';
+import { authenticate } from './src/lib/auth';
 import { useNotes } from './src/hooks/useNotes';
 import { usePrefs } from './src/hooks/usePrefs';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
@@ -63,13 +64,21 @@ function NotesApp() {
     if (lastTag != null && !tags.some(t => t.id === lastTag)) setLastTag(null);
     if (filter !== 'All' && !(filter === 'Untagged' ? active.some(n => n.tagId == null) : tags.some(t => t.id === filter))) setFilter('All');
   }, [tags, notes]);
+  // A locked note stays open only until its editor closes or the app goes to the background (unsaved edits are dropped).
+  const editorLocked = editor.open && live.some(n => n.id === editor.note?.id && n.locked);
+  useEffect(() => {
+    if (!editorLocked) return;
+    const sub = AppState.addEventListener('change', state => { if (state === 'background') closeEditor(); });
+    return () => sub.remove();
+  }, [editorLocked]);
   const archivedCount = live.length - active.length;
   // Only while the note is still archived / still in Trash.
   const undoShown = undo && notes.some(n => n.id === undo.id && (undo.kind === 'trash' ? n.deletedAtMs : n.archived && !n.deletedAtMs)) ? undo : null;
   const blocked = notifications && permission === 'denied'; // null on web, so never there
 
   const openNew = () => setEditor({ open: true, note: null });
-  const openNote = note => setEditor({ open: true, note });
+  // Every way into a locked note (card, [[link]], Linked from, notification) asks first; a cancel leaves the user where they were.
+  const openNote = async note => { if (!note.locked || await authenticate()) setEditor({ open: true, note }); };
   const closeEditor = () => setEditor({ open: false, note: null });
   const saveNote = async (draft, keepOpen) => {
     if (!draft.title.trim() && !draft.body.trim() && !draft.items.some(item => item.text.trim())) { notify('Add a thought', 'Write a title or a note before saving.'); return false; }
@@ -125,7 +134,7 @@ function NotesApp() {
         pinnedFirst={pinnedFirst} setPinnedFirst={setPinnedFirst} showArchived={showArchived} setShowArchived={setShowArchived} quick={quick} setQuick={setQuick} quickAdd={quickAdd}
         undo={undoShown} onUndo={() => { if (undo.kind === 'trash') notesStore.untrash(undo.id); else restore(undo.id); setUndo(null); }} openNew={openNew} openNote={openNote} togglePin={togglePin} toggleItem={toggleItem} markDone={markDone} />
       <TabBar tab={tab} onChange={name => { setTab(name); setQuery(''); setShowArchived(false); }} />
-      <Editor visible={editor.open} note={editor.note} openRequest={openRequest} blocked={blocked} newTitle={editor.title} notes={live} tags={tags} onAddTag={notesStore.addTag} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onRestore={restore} onDelete={remove} />
+      <Editor visible={editor.open} note={editor.note} openRequest={openRequest} blocked={blocked} newTitle={editor.title} notes={live} tags={tags} onAddTag={notesStore.addTag} onOpenNote={openNote} onCreateNote={title => setEditor({ open: true, note: null, title })} defaultTag={lastTag} onClose={closeEditor} onSave={saveNote} onDuplicate={duplicate} onArchive={archive} onLock={notesStore.setLocked} onRestore={restore} onDelete={remove} />
     </View>
   </SafeAreaView></ThemeContext.Provider>;
 }
