@@ -140,3 +140,35 @@ test('A reminder on a locked note notifies "Locked note"; Lock and Unlock resche
   await expect(editor(page)).toHaveCount(0);
   await expect.poll(contents).toEqual([['Locked note', undefined]]);
 });
+
+test('Dirty draft → link to a locked note → Discard → Cancel unlock: back on the note as opened, no prompt left', async ({ page }) => {
+  await seed(page);
+  await open(page);
+  await answer(page, false);
+  await page.getByText('Index', { exact: true }).click();
+  const dialog = editor(page);
+  await dialog.getByPlaceholder('Title').fill('Index edited');
+  await dialog.getByText('Diary', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect.poll(() => asked(page)).toEqual(['Unlock this note?']);
+  await expect(dialog.getByText('Discard changes?')).toHaveCount(0);
+  await expect(dialog.getByPlaceholder('Title')).toHaveValue('Index');
+  // Nothing dirty now: ✕ closes without asking.
+  await close(page);
+});
+
+test('320px: the actions row wraps with a gap instead of running the labels together', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await seed(page);
+  await open(page);
+  await answer(page, true);
+  await page.getByText('Notes', { exact: true }).last().click();
+  await page.getByText('Diary', { exact: true }).click();
+  const boxes = [];
+  for (const name of ['Duplicate', 'Copy', 'Share', 'Unlock', 'Archive', 'Delete']) boxes.push(await editor(page).getByText(name, { exact: true }).boundingBox());
+  for (let i = 1; i < boxes.length; i++) {
+    const [a, b] = [boxes[i - 1], boxes[i]];
+    if (Math.abs(a.y - b.y) < 1) expect(b.x - (a.x + a.width)).toBeGreaterThanOrEqual(6); // same row: a real gap
+    else expect(b.y).toBeGreaterThan(a.y); // wrapped to the next row
+  }
+});
