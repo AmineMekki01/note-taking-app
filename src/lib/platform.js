@@ -1,5 +1,6 @@
 import { Alert, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
@@ -10,9 +11,10 @@ const notify = (title, message) => {
 };
 
 // One confirm path: Alert.alert is a no-op on react-native-web, so use window.confirm there.
-const confirm = (title, message, confirmLabel, onConfirm) => {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${message}`)) onConfirm(); return; }
-  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: confirmLabel, style: 'destructive', onPress: onConfirm }]);
+// style 'default' for a confirm that destroys nothing; onCancel also runs when Android's dialog is dismissed.
+const confirm = (title, message, confirmLabel, onConfirm, style = 'destructive', onCancel) => {
+  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${message}`)) onConfirm(); else onCancel?.(); return; }
+  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel', onPress: onCancel }, { text: confirmLabel, style, onPress: onConfirm }], { cancelable: true, onDismiss: onCancel });
 };
 
 // Web skips expo-clipboard: its fallback reports success even when nothing was copied.
@@ -34,4 +36,13 @@ const shareFile = async (name, text) => {
   await Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json' });
 };
 
-export { notify, confirm, writeClipboard, shareFile };
+// Resolves the picked file's text, or null when cancelled. Native shows every file: Android often types .json as
+// octet-stream, so a JSON filter would grey real backups out; readBackup rejects anything else.
+const pickTextFile = async () => {
+  const web = Platform.OS === 'web';
+  const result = await DocumentPicker.getDocumentAsync({ type: web ? '.json,application/json' : '*/*', copyToCacheDirectory: true });
+  if (result.canceled || !result.assets?.length) return null;
+  return web ? result.assets[0].file.text() : FileSystem.readAsStringAsync(result.assets[0].uri);
+};
+
+export { notify, confirm, writeClipboard, shareFile, pickTextFile };
