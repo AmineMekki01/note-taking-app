@@ -62,8 +62,8 @@ export function useNotes(prefs) {
     deletePhotos((base?.photos ?? []).filter(p => !note.photos.some(q => q.id === p.id)));
     // The first Save of a future reminder is where permission is asked.
     const status = notifications && note.remindAt > Date.now() ? await requestPermission() : permission;
-    // base brings archived, locked and the old notificationId.
-    const notificationId = await scheduleReminder({ ...base, ...note }, notifications && status === 'granted');
+    // The stored note brings archived, locked (it may have changed since the editor opened) and the old notificationId.
+    const notificationId = await scheduleReminder({ ...base, ...notes.find(n => n.id === base?.id), ...note }, notifications && status === 'granted');
     setNotes(current => base
       ? current.map(n => n.id === note.id ? { ...n, ...note, notificationId, updatedAtMs: timestampNow(n.updatedAtMs) } : n)
       : [{ ...note, notificationId }, ...current]);
@@ -89,8 +89,15 @@ export function useNotes(prefs) {
   // Like togglePin, leaves updatedAtMs alone so the list does not reorder under the finger.
   const toggleItem = (noteId, itemId) => setNotes(current => current.map(note => note.id === noteId ? { ...note, items: note.items.map(item => item.id === itemId ? { ...item, done: !item.done } : item) } : note));
   const markDone = note => { cancelReminder(note.notificationId); setNotes(current => current.map(n => n.id === note.id ? { ...n, reminder: 'No reminder', remindAt: null, notificationId: undefined } : n)); };
-  const duplicate = async note => { const photos = await copyPhotos(note.photos); const copy = { ...note, photos, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; if (!await fitsList([copy, ...notes])) return false; setNotes(current => [copy, ...current]); return true; };
+  // The stored copy: Lock may have changed since the editor opened. A locked note's copy stays locked.
+  const duplicate = async opened => { const note = notes.find(n => n.id === opened.id) ?? opened; const photos = await copyPhotos(note.photos); const copy = { ...note, photos, id: newId(), notificationId: undefined, title: `${note.title} (copy)`, pinned: false, archived: false, updatedAtMs: timestampNow(note.updatedAtMs) }; if (!await fitsList([copy, ...notes])) return false; setNotes(current => [copy, ...current]); return true; };
   const archive = id => { cancelReminder(notes.find(n => n.id === id)?.notificationId); setNotes(current => current.map(note => note.id === id ? { ...note, archived: true, notificationId: undefined, updatedAtMs: timestampNow(note.updatedAtMs) } : note)); };
+  // Lock / Unlock: saved at once, and a scheduled notification is replaced so its text follows the lock.
+  const setLocked = (id, locked) => {
+    const note = notes.find(n => n.id === id);
+    setNotes(current => current.map(n => n.id === id ? { ...n, locked, updatedAtMs: timestampNow(n.updatedAtMs) } : n));
+    if (note && !note.deletedAtMs) scheduleReminder({ ...note, locked }, allowed).then(notificationId => setNotes(current => current.map(n => n.id === id ? { ...n, notificationId } : n)));
+  };
   // Restoring (including Undo) reschedules the notification archive() cancelled, if it is still in the future.
   const restore = id => {
     const note = notes.find(n => n.id === id);
@@ -138,5 +145,5 @@ export function useNotes(prefs) {
   // Also resets prefs and resumes saving; the batched state update writes starter notes and default prefs together.
   const resetCorrupt = () => { reset(); prefs.resetPrefs(); setStorageCorrupt(false); };
 
-  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, fits, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, restore, trash, untrash, purge, importBackup, reset, resetCorrupt, addTag, updateTag, deleteTag };
+  return { notes, tags, hydrated, storageCorrupt, permission, askPermission, save, fits, quickAdd, togglePin, toggleItem, markDone, duplicate, archive, setLocked, restore, trash, untrash, purge, importBackup, reset, resetCorrupt, addTag, updateTag, deleteTag };
 }

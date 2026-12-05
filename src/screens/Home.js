@@ -24,7 +24,8 @@ function Home({ settings, tab, notes, tags, active, archivedCount, query, setQue
   const filteredNotes = useMemo(() => {
     const source = showArchived ? notes.filter(note => note.archived) : active;
     const sorted = source.filter(note => {
-      const text = `${note.title} ${note.body} ${toPlainText(note.body)} ${tagOf(note)?.name ?? ''} ${(note.items ?? []).map(item => item.text).join(' ')}`.toLowerCase();
+      // A locked note matches on its title and tag only.
+      const text = (note.locked ? `${note.title} ${tagOf(note)?.name ?? ''}` : `${note.title} ${note.body} ${toPlainText(note.body)} ${tagOf(note)?.name ?? ''} ${(note.items ?? []).map(item => item.text).join(' ')}`).toLowerCase();
       return text.includes(query.toLowerCase()) && (filter === 'All' || (filter === 'Untagged' ? note.tagId == null : note.tagId === filter));
     }).sort(SORTS[sort]);
     return pinnedFirst ? [...sorted.filter(n => n.pinned), ...sorted.filter(n => !n.pinned)] : sorted;
