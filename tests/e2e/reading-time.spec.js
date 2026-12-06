@@ -39,7 +39,7 @@ test.describe('editor', () => {
     await expect(meta(page, '3 min read')).toBeVisible();
     const style = text => meta(page, text).evaluate(el => { const s = getComputedStyle(el); return [s.color, s.fontSize, s.fontWeight]; });
     expect(await style('3 min read')).toEqual(await style('450 words'));
-    await expect(meta(page, '·')).toHaveCount(2);
+    await expect(meta(page, '·')).toHaveCount(3);
     for (const dot of await meta(page, '·').all()) expect(await dot.getAttribute('aria-hidden')).toBe('true');
 
     await dialog(page).getByRole('button', { name: 'Edit note text' }).click();
@@ -98,7 +98,7 @@ test.describe('editor', () => {
     await page.getByText('Short', { exact: true }).last().click();
     const row = meta(page, '5 words').locator('xpath=..');
     const parts = async () => (await row.locator(':scope > *').allTextContents()).map(t => t.replace(/[\uE000-\uF8FF]/g, '')).filter(Boolean); // drop icon glyphs
-    await expect.poll(parts).toEqual(['5 words', '·', '1 min read', '·', '23 characters', 'Edit']);
+    await expect.poll(parts).toEqual(['5 words', '·', '1 min read', '·', '23 characters', '·', '1 paragraph', 'Edit']);
     for (const dot of await meta(page, '·').all()) expect(await dot.getAttribute('aria-hidden')).toBe('true');
   });
 
@@ -109,7 +109,7 @@ test.describe('editor', () => {
     const fits = async () => {
       const [r, d] = [await row.boundingBox(), await dialog(page).boundingBox()];
       expect(r.x + r.width).toBeLessThanOrEqual(d.x + d.width);
-      for (const t of ['450 words', '3 min read', '2139 characters']) { const b = await meta(page, t).boundingBox(); expect(b.x + b.width).toBeLessThanOrEqual(r.x + r.width + 0.5); }
+      for (const t of ['450 words', '3 min read', '2139 characters', '1 paragraph']) { const b = await meta(page, t).boundingBox(); expect(b.x + b.width).toBeLessThanOrEqual(r.x + r.width + 0.5); }
     };
     await expect(meta(page, '2139 characters')).toBeVisible();
     await fits();
