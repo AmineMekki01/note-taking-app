@@ -56,6 +56,8 @@ function countWords(text) { const n = text.trim() ? text.trim().split(/\s+/).len
 function readingTime(text) { const n = text.trim() ? text.trim().split(/\s+/).length : 0; return `${Math.max(1, Math.ceil(n / 200))} min read`; }
 // Code points, so an emoji counts as 1; spaces and newlines count.
 function countChars(text) { const n = [...text].length; return `${n} ${n === 1 ? 'character' : 'characters'}`; }
+// Blank (or whitespace-only) lines separate paragraphs; single newlines don't.
+function countParagraphs(text) { const n = text.split(/\n\s*\n/).filter(chunk => chunk.trim()).length; return `${n} ${n === 1 ? 'paragraph' : 'paragraphs'}`; }
 // First non-empty plain line; over 40 chars it is cut at the last space within 40 (hard cut if none), no '…' since it gets stored.
 const suggestTitle = body => { const line = toPlainText(body).split('\n').map(l => l.trim()).find(Boolean) ?? ''; if (line.length <= 40) return line; const cut = line.slice(0, 41).lastIndexOf(' '); return (cut > 0 ? line.slice(0, cut) : line.slice(0, 40)).trimEnd(); };
 const deriveTitle = (title, body, items) => title.trim() || suggestTitle(body) || (items[0]?.text.trim().slice(0, 40) ?? '');
@@ -72,4 +74,4 @@ const isExpired = (note, now) => note.deletedAtMs != null && now - note.deletedA
 // Whole calendar days (device local time) between a trash time and now: 'Deleted today' / 'yesterday' / 'N days ago'.
 const deletedAgo = (ms, now = Date.now()) => { const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Deleted today' : days === 1 ? 'Deleted yesterday' : `Deleted ${days} days ago`; };
 
-export { TRASH_DAYS, isExpired, deletedAgo, SORTS, SORT_NAMES, BUILT_IN_TAGS, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, readingTime, countChars, suggestTitle, deriveTitle, noteText, buildNote };
+export { TRASH_DAYS, isExpired, deletedAgo, SORTS, SORT_NAMES, BUILT_IN_TAGS, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, readingTime, countChars, countParagraphs, suggestTitle, deriveTitle, noteText, buildNote };
