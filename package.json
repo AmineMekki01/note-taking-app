@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test:e2e": "playwright test",
-    "test": "echo checks ok"
+    "test": "echo boom && exit 1"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",
