@@ -33,10 +33,10 @@ test.describe('editor', () => {
     await expect(meta(page, '3 paragraphs')).toBeVisible();
     const row = meta(page, '6 words').locator('xpath=..');
     const parts = async () => (await row.locator(':scope > *').allTextContents()).map(t => t.replace(/[-]/g, '')).filter(Boolean);
-    await expect.poll(parts).toEqual(['6 words', '·', '1 min read', '·', '39 characters', '·', '3 paragraphs', '·', '3 sentences', 'Edit']);
+    await expect.poll(parts).toEqual(['6 words', '·', '1 min read', '·', '39 characters', '·', '3 paragraphs', '·', '3 sentences', '·', '6 lines', 'Edit']);
     const style = text => meta(page, text).evaluate(el => { const s = getComputedStyle(el); return [s.color, s.fontSize, s.fontWeight]; });
     expect(await style('3 paragraphs')).toEqual(await style('6 words'));
-    await expect(meta(page, '·')).toHaveCount(4);
+    await expect(meta(page, '·')).toHaveCount(5);
     for (const dot of await meta(page, '·').all()) expect(await dot.getAttribute('aria-hidden')).toBe('true');
   });
 
