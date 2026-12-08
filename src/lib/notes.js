@@ -58,6 +58,8 @@ function readingTime(text) { const n = text.trim() ? text.trim().split(/\s+/).le
 function countChars(text) { const n = [...text].length; return `${n} ${n === 1 ? 'character' : 'characters'}`; }
 // Blank (or whitespace-only) lines separate paragraphs; single newlines don't.
 function countParagraphs(text) { const n = text.split(/\n\s*\n/).filter(chunk => chunk.trim()).length; return `${n} ${n === 1 ? 'paragraph' : 'paragraphs'}`; }
+/* a run of . ! ? ends one sentence only before whitespace or the end, so '3.14' doesn't split; trailing unpunctuated text counts. shortcut: 'e.g. this' counts 2, add an abbreviation list if users complain */
+function countSentences(text) { const n = text.split(/[.!?]+(?=\s|$)/).filter(s => /[\p{L}\p{N}]/u.test(s)).length; return `${n} ${n === 1 ? 'sentence' : 'sentences'}`; }
 // First non-empty plain line; over 40 chars it is cut at the last space within 40 (hard cut if none), no '…' since it gets stored.
 const suggestTitle = body => { const line = toPlainText(body).split('\n').map(l => l.trim()).find(Boolean) ?? ''; if (line.length <= 40) return line; const cut = line.slice(0, 41).lastIndexOf(' '); return (cut > 0 ? line.slice(0, cut) : line.slice(0, 40)).trimEnd(); };
 const deriveTitle = (title, body, items) => title.trim() || suggestTitle(body) || (items[0]?.text.trim().slice(0, 40) ?? '');
@@ -74,4 +76,4 @@ const isExpired = (note, now) => note.deletedAtMs != null && now - note.deletedA
 // Whole calendar days (device local time) between a trash time and now: 'Deleted today' / 'yesterday' / 'N days ago'.
 const deletedAgo = (ms, now = Date.now()) => { const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Deleted today' : days === 1 ? 'Deleted yesterday' : `Deleted ${days} days ago`; };
 
-export { TRASH_DAYS, isExpired, deletedAgo, SORTS, SORT_NAMES, BUILT_IN_TAGS, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, readingTime, countChars, countParagraphs, suggestTitle, deriveTitle, noteText, buildNote };
+export { TRASH_DAYS, isExpired, deletedAgo, SORTS, SORT_NAMES, BUILT_IN_TAGS, STARTER, newestFirst, byTitle, formatWhen, remindAtOf, formatReminder, timestampNow, newId, cleanItems, countWords, readingTime, countChars, countParagraphs, countSentences, suggestTitle, deriveTitle, noteText, buildNote };
